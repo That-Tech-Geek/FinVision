@@ -21,11 +21,7 @@ impl Period {
     ///
     /// historical_until is inclusive. Years outside Chrono's supported date range
     /// are skipped rather than causing a panic.
-    pub fn annual(
-        start_year: i32,
-        end_year: i32,
-        historical_until: i32,
-    ) -> Vec<Period> {
+    pub fn annual(start_year: i32, end_year: i32, historical_until: i32) -> Vec<Period> {
         let mut periods = Vec::new();
         if start_year > end_year {
             return periods;
