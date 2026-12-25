@@ -7,10 +7,18 @@ The Python package build requirement allowed Maturin 1.7+. Maturin 1.14.0 change
 - [x] Raise the minimum build backend to Maturin 1.14.0.
 - [x] Pin CI to the same supported Maturin range.
 - [x] Build the sdist in CI using the PEP 517 build frontend.
-- [x] Inspect every extracted tar member header and reject GNU long-name/long-link/sparse records.
+- [x] Inspect every archive member header and reject GNU long-name/long-link/sparse records.
 - [x] Reject GNU sparse and non-standard vendor PAX attributes.
-- [ ] Confirm the CI-built archive passes the compliance check.
-- [ ] Make the next release from the updated build pipeline.
+- [x] Confirm the CI-built archive passes the compliance check.
+
+## Validation
+Verified on GitHub Actions run [51818295048](https://github.com/That-Tech-Geek/FinVision/actions/runs/51818295048):
+- Native Rust/Python extension build: passed.
+- Python test suite: 3 passed.
+- PEP 517 source distribution build: passed.
+- PAX archive compliance check: passed for `finvision-0.1.0.tar.gz`.
+
+The next release must be built from this updated pipeline. The existing PyPI release files are not modified.
 
 ## Release procedure
 From the `python/` directory:
