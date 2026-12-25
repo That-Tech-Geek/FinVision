@@ -3,6 +3,7 @@ import os
 import sys
 import json
 import asyncio
+import time
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from typing import List, Dict, Any, Optional
@@ -26,6 +27,7 @@ if _current_dir not in sys.path:
     sys.path.insert(0, _current_dir)
 
 from ingestion import IngestionEngine, SentimentProcessor, KeyRotator
+from market_data import InvalidTicker, QuoteUnavailable, get_yfinance_quote, normalize_ticker
 from stealth_utils import get_reddit_compliance_ua, get_stealth_headers
 
 # --- Logging ---
@@ -39,10 +41,15 @@ sentiment_processor = None # Lazy loaded
 rest_key_rotator = None # Global for quote cycling
 
 SENTIMENT_CACHE = {
-    "latest": {}, 
+    "latest": {},
     "historical": {},
     "news": {}
 }
+
+# Short process-local cache: the dashboard polls more frequently than Yahoo
+# should be queried. This is a best-effort cache, not a market-data store.
+QUOTE_CACHE: Dict[str, tuple[float, Dict[str, Any]]] = {}
+QUOTE_CACHE_TTL_SECONDS = 20.0
 
 def get_processor():
     global sentiment_processor
@@ -153,39 +160,33 @@ def health():
 
 @app.get("/api/v1/sentiment/quote/{ticker}")
 async def get_quote(ticker: str):
-    ticker = ticker.upper().strip()
-    # Try Finnhub via Rotator
-    if rest_key_rotator and rest_key_rotator.keys:
-        key = rest_key_rotator.get_key()
-        try:
-            async with httpx.AsyncClient() as client:
-                res = await client.get(f"https://finnhub.io/api/v1/quote?symbol={ticker}&token={key}", timeout=5.0)
-                if res.status_code == 200:
-                    data = res.json()
-                    if data.get('c'):
-                        # Finnhub doesn't provide currency easily in quote, default to yf for currency
-                        t = yf.Ticker(ticker)
-                        info = await asyncio.wait_for(asyncio.to_thread(lambda: t.info), timeout=5.0)
-                        return {
-                            "ticker": ticker, 
-                            "price": round(data['c'], 2), 
-                            "change": round(data.get('dp', 0), 2),
-                            "currency": info.get("currency", "USD")
-                        }
-        except: pass
-    
-    # Fallback to yfinance
     try:
-        t = yf.Ticker(ticker)
-        data = await asyncio.wait_for(asyncio.to_thread(lambda: t.fast_info), timeout=10.0)
-        info = await asyncio.wait_for(asyncio.to_thread(lambda: t.info), timeout=5.0)
-        return {
-            "ticker": ticker, 
-            "price": round(data['last_price'], 2), 
-            "change": round(data.get('year_change', 0), 2),
-            "currency": info.get("currency", "USD")
-        }
-    except: raise HTTPException(status_code=502)
+        symbol = normalize_ticker(ticker)
+    except InvalidTicker as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    now = time.monotonic()
+    cached = QUOTE_CACHE.get(symbol)
+    if cached and now - cached[0] < QUOTE_CACHE_TTL_SECONDS:
+        return {**cached[1], "cached": True}
+
+    try:
+        quote = await asyncio.wait_for(
+            asyncio.to_thread(get_yfinance_quote, symbol),
+            timeout=12.0,
+        )
+    except asyncio.TimeoutError as exc:
+        raise HTTPException(
+            status_code=504, detail="Yahoo Finance quote request timed out."
+        ) from exc
+    except QuoteUnavailable as exc:
+        logger.warning("Quote unavailable for %s: %s", symbol, exc)
+        raise HTTPException(
+            status_code=502, detail="Quote data is unavailable from Yahoo Finance."
+        ) from exc
+
+    QUOTE_CACHE[symbol] = (time.monotonic(), quote)
+    return {**quote, "cached": False}
 
 def sanitize(obj):
     import math
