@@ -2,7 +2,7 @@ name: FinVision Python CI
 
 on:
   push:
-    branches: [main, feat/finmodel-rust-overhaul, feat/python-finmodel-library]
+    branches: [main, feat/finmodel-rust-overhaul, feat/python-finmodel-library, fix/pypi-pax-sdist]
     paths:
       - "finmodel/**"
       - "finmodel-python/**"
@@ -29,10 +29,16 @@ jobs:
           python -m venv python/.venv
           echo "$GITHUB_WORKSPACE/python/.venv/bin" >> "$GITHUB_PATH"
       - name: Install build and test dependencies
-        run: python -m pip install --upgrade pip maturin pytest numpy pandas plotly
+        run: python -m pip install --upgrade pip "maturin>=1.14.0,<2.0" build pytest numpy pandas plotly
       - name: Build native extension
         working-directory: python
         run: maturin develop --release --extras all
       - name: Run Python tests
         working-directory: python
         run: python -m pytest -q
+      - name: Build source distribution
+        working-directory: python
+        run: python -m build --sdist --no-isolation --outdir dist
+      - name: Verify PyPI PAX source distribution format
+        working-directory: python
+        run: python scripts/check_sdist.py dist/finvision-*.tar.gz
