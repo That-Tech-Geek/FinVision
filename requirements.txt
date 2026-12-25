@@ -1,7 +1,7 @@
 fastapi
 uvicorn
 google-cloud-firestore
-yfinance
+yfinance>=1.9,<2.0
 textblob
 pydantic
 requests
