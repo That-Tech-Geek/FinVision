@@ -17,6 +17,6 @@ The existing FinVision terminal is preserved while the modeling engine is built 
 
 ## Current status
 
-The `feat/finmodel-rust-overhaul` branch now contains the initial Rust AST/model/solver, debt schedule, DCF/WACC/sensitivity modules, a seven-year example, regression tests, and a dedicated Rust CI workflow. Hosted checks are still being closed; the crate is not being represented as release-ready until tests, Clippy, docs, and the example all pass.
+The `feat/finmodel-rust-overhaul` branch now contains the initial Rust AST/model/solver, debt schedule, DCF/WACC/sensitivity modules, a seven-year example, regression tests, and a dedicated Rust CI workflow. The stable Rust CI gates passed on code commit `80f4c600` (format, tests, Clippy, docs, and example). The branch remains in draft review and the crate is not being represented as production-ready.
 
 See [the implementation plan](docs/FINMODEL_IMPLEMENTATION_PLAN.md) before starting implementation.

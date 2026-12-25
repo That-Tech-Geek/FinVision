@@ -1,6 +1,6 @@
 # FinModel SOTA and production-readiness checklist
 
-This checklist is deliberately stricter than “it compiles.” It combines the supplied build specification with financial-model review practices and Rust library quality gates. Items remain unchecked until evidence exists in code or CI.
+This checklist is deliberately stricter than “it compiles.” It combines the supplied build specification with financial-model review practices and Rust library quality gates. The hosted CI gates marked below passed on code commit `80f4c60062bc8d3e8d69d2b49c9c4a4d6e7ea61f`. Other items remain unchecked until separately evidenced; a green Rust CI run is not a certification of accounting correctness.
 
 ## A. Financial-model integrity
 
@@ -67,35 +67,35 @@ This checklist is deliberately stricter than “it compiles.” It combines the 
 
 ## D. Rust library engineering
 
-- [ ] Stable Rust only; MSRV and edition are explicitly declared.
-- [ ] `#![forbid(unsafe_code)]` is active.
-- [ ] No core dependency on QuantLib, Polars, ndarray, or another quant library.
+- [x] Stable Rust only; MSRV and edition are explicitly declared.
+- [x] `#![forbid(unsafe_code)]` is active.
+- [x] No core dependency on QuantLib, Polars, ndarray, or another quant library.
 - [ ] Core dependencies stay minimal and features are justified.
 - [ ] Public types and functions have useful rustdoc comments and examples where appropriate.
 - [ ] Error types are typed, actionable, and implement standard error traits.
 - [ ] Public API does not expose unnecessary implementation details.
-- [ ] `Model` remains immutable after build; solution values are separate.
+- [x] `Model` remains immutable after build; solution values are separate.
 - [ ] Library code avoids panic paths and unchecked indexing.
 - [ ] CSV output correctly escapes names and produces stable ordering.
 - [ ] Cargo metadata, license, README, and examples are complete.
 
 ## E. Test and verification matrix
 
-- [ ] AST operators and nested expressions.
-- [ ] Current, prior, before-start, after-end, unknown, and forward references.
-- [ ] Input length mismatch and non-finite assumptions.
-- [ ] Historical and forecast Hybrid behavior.
-- [ ] One-pass acyclic model.
-- [ ] Stable cycle and divergent cycle.
+- [x] AST operators and nested expressions.
+- [ ] Current, prior, before-start, after-end, unknown, and forward references (common paths are tested; full boundary matrix remains open).
+- [x] Input length mismatch and non-finite assumptions.
+- [x] Historical and forecast Hybrid behavior.
+- [x] One-pass acyclic model.
+- [x] Stable cycle and divergent cycle.
 - [ ] Deterministic repeated solve.
-- [ ] Balance sheet and cash reconciliation in every period.
-- [ ] Debt amortization and sweep caps.
-- [ ] Revolver draw/repayment rules.
-- [ ] Beginning- and ending-balance interest cases.
-- [ ] DCF golden case and invalid inputs.
-- [ ] WACC edge cases.
-- [ ] Sensitivity monotonicity in both dimensions.
-- [ ] Example executable in CI.
+- [x] Balance sheet and cash reconciliation in every period of the example/test fixture.
+- [x] Debt amortization and sweep caps (mandatory amortization floor/cap and optional sweep cap).
+- [x] Revolver draw/repayment rules; facility exhaustion behavior still needs an explicit negative-liquidity test.
+- [x] Beginning- and ending-balance interest cases.
+- [x] DCF golden case and terminal-growth invalid-input case.
+- [x] WACC edge cases.
+- [x] Sensitivity monotonicity in both dimensions.
+- [x] Example executable in CI.
 
 ## F. Security and supply-chain readiness
 
@@ -106,12 +106,12 @@ This checklist is deliberately stricter than “it compiles.” It combines the 
 
 ## G. CI and release gate
 
-- [ ] Stable toolchain CI on pull requests and pushes.
-- [ ] `cargo fmt --all -- --check`.
-- [ ] `cargo test --all-targets`.
-- [ ] `cargo clippy --all-targets -- -D warnings`.
-- [ ] `cargo doc --no-deps`.
-- [ ] `cargo run --example three_statement`.
+- [x] Stable toolchain CI on pull requests and pushes.
+- [x] `cargo fmt --all -- --check`.
+- [x] `cargo test --all-targets`.
+- [x] `cargo clippy --all-targets -- -D warnings`.
+- [x] `cargo doc --no-deps`.
+- [x] `cargo run --example three_statement`.
 - [ ] Build artifacts and local environment files are gitignored.
 - [ ] No credentials or API keys are introduced into the crate.
 - [ ] Release notes list behavior changes and known modeling limitations.

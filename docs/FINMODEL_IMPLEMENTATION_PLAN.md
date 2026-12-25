@@ -2,18 +2,18 @@
 
 **Target:** `finmodel`, a stable-Rust library for integrated three-statement financial modeling, deterministic circularity resolution, debt schedules, DCF valuation, and sensitivity analysis.
 
-**Status (25 December 2026):** The initial engine implementation is on `feat/finmodel-rust-overhaul`: AST, immutable model, solver, debt schedule, DCF/WACC/sensitivity, a seven-year example, integration tests, and CI are present. The branch is not merged. Hosted validation is in progress; do not treat the crate as release-ready until every quality gate is green.
+**Status (25 December 2026):** The implementation is on `feat/finmodel-rust-overhaul`. The code commit `80f4c60062bc8d3e8d69d2b49c9c4a4d6e7ea61f` passed the hosted stable-Rust workflow: format, all-target tests, Clippy with warnings denied, rustdoc, and the seven-year example. The branch remains unmerged and the PR remains draft. Green CI validates the current implementation, not a production-ready accounting product.
 
 ## Current implementation snapshot
 
 | Area | State on branch | Remaining gate |
 |---|---|---|
-| Crate foundation / AST | Implemented | Clippy and rustdoc validation |
-| Model builder / solution / solver | Implemented | Full regression and edge-case review |
-| Debt schedule | Implemented with facility cap, revolver repayment and cash sweep | Validate limits and downside liquidity cases |
-| DCF / WACC / sensitivity | Implemented | Golden case and domain validation |
-| Seven-year example | Implemented | Execute and verify all reconciliations |
-| CI workflow | Added | All jobs must pass on the current head |
+| Crate foundation / AST | Implemented | API/unit metadata ergonomics and broader edge-case review |
+| Model builder / solution / solver | Implemented; CI tests pass | Additional deterministic/repeated-run and boundary tests |
+| Debt schedule | Implemented with after-tax interest tax shield, facility cap, revolver repayment and cash sweep | Add minimum-cash and facility-exhaustion diagnostics; stress-test liquidity limits |
+| DCF / WACC / sensitivity | Implemented; golden and monotonicity tests pass | Broader valuation domain and scenario review |
+| Seven-year example | Executed successfully in CI; balance/cash checks and revenue-growth assertion pass | Review assumptions and historical-data provenance |
+| CI workflow | All gates passed on code commit `80f4c600` | Keep CI green as changes continue |
 | FinVision app integration | Deferred | Separate architecture decision |
 
 The status table describes code present on the branch, not a release claim. CI results are the source of truth for pass/fail gates.
@@ -61,7 +61,7 @@ finmodel/
 - Represent formulas as a typed expression AST, not closures or dynamically evaluated strings.
 - Use `f64` for the core calculation surface; keep units and sign conventions documented.
 - Keep the engine deterministic: stable item ordering, deterministic graph traversal, fixed tolerance and iteration limit, and no randomness or hidden network/data access.
-- Keep the core dependency-light: `chrono`, `thiserror`, and optional `serde`; test dependencies are limited to the prompt's approved assertion helpers unless explicitly reviewed.
+- Keep the core dependency-light: `chrono` and `thiserror`; test dependencies are `approx` and `pretty_assertions`. Serde support is deferred until serialization contracts are defined.
 - Never use `unsafe`; enforce `#![forbid(unsafe_code)]`.
 - Return typed errors for invalid references, invalid inputs, and convergence failures. No library panics.
 
@@ -123,7 +123,7 @@ finmodel/
 **Exit gate**
 - [ ] Debt does not become negative.
 - [ ] Revolver draws only under the documented liquidity shortfall rule and never exceed an explicit facility limit, if a limit is configured.
-- [ ] A facility-limit breach or unmet minimum-cash requirement is surfaced as a liquidity exception (v1 does not yet enforce a minimum-cash reserve).
+- [ ] V2: surface facility exhaustion and unmet minimum-cash requirements as typed liquidity exceptions; v1 caps revolver draws but does not provide this diagnostic.
 - [ ] Cash sweep cannot exceed post-amortization debt.
 - [ ] Balance sheet check is zero within tolerance in every modeled period.
 - [ ] Cash flow ending cash equals balance sheet cash in every modeled period.
@@ -153,12 +153,12 @@ finmodel/
 - Keep the root FinVision frontend/backend CI and deployment paths independent of the Rust crate.
 
 **Exit gate**
-- [ ] `cargo fmt --all -- --check` passes.
-- [ ] `cargo test --all-targets` passes.
-- [ ] `cargo clippy --all-targets -- -D warnings` passes.
-- [ ] `cargo doc --no-deps` passes.
-- [ ] `cargo run --example three_statement` prints statements, DCF, and sensitivity output.
-- [ ] CI runs on pushes and pull requests.
+- [x] `cargo fmt --all -- --check` passes on code commit `80f4c600`.
+- [x] `cargo test --all-targets` passes on code commit `80f4c600`.
+- [x] `cargo clippy --all-targets -- -D warnings` passes on code commit `80f4c600`.
+- [x] `cargo doc --no-deps` passes on code commit `80f4c600`.
+- [x] `cargo run --example three_statement` executes successfully in CI on code commit `80f4c600`.
+- [x] CI runs on pushes and pull requests.
 - [ ] No secrets, credentials, generated data, or build artifacts are committed.
 
 ### Phase 6 — FinVision integration (deferred)
