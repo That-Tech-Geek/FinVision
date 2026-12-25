@@ -82,6 +82,7 @@ fn three_statement_model_reconciles_and_forecast_revenue_grows() {
             revolver_rate: vec![0.08; 3],
             amortization_pct: vec![0.125; 3],
             sweep_pct: vec![0.0; 3],
+            interest_tax_shield_rate: vec![0.25; 3],
             original_term_debt: 40.0,
             revolver_limit: Some(25.0),
             fcf_pre_debt,

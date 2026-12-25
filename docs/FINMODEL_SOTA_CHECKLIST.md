@@ -33,6 +33,7 @@ This checklist is deliberately stricter than “it compiles.” It combines the 
 - [ ] Mandatory amortization cannot exceed outstanding principal.
 - [ ] Revolver draws occur only under the defined shortfall condition.
 - [ ] Revolver repayments, facility limits, and residual cash treatment have explicit semantics.
+- [ ] Debt cash availability reflects after-tax interest using the effective tax shield actually usable in the period.
 - [ ] Configurable minimum-cash reserves and a typed facility-exhaustion / liquidity-shortfall diagnostic are implemented (not yet in v1).
 - [ ] Non-convergence fails loudly with a useful error.
 

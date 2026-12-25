@@ -107,6 +107,14 @@ impl ModelBuilder {
         self.by_name.get(name).copied()
     }
 
+    /// Return the identifier that will be assigned to the next registered item.
+    ///
+    /// This is useful when building a lagged self-reference, such as a forecast
+    /// balance that depends on its own prior-period ending balance.
+    pub fn next_item_id(&self) -> ItemId {
+        ItemId(self.items.len())
+    }
+
     pub(crate) fn next_item_index(&self) -> usize {
         self.items.len()
     }

@@ -12,7 +12,7 @@ use crate::{
 };
 
 /// Number of model items registered by wire_debt.
-pub const DEBT_ITEM_COUNT: usize = 16;
+pub const DEBT_ITEM_COUNT: usize = 17;
 
 /// Inputs required to construct a term-loan and revolver schedule.
 #[derive(Clone, Debug)]
@@ -31,6 +31,9 @@ pub struct DebtSchedule {
     pub amortization_pct: Vec<f64>,
     /// Optional term-debt cash sweep as a fraction of cash available by period.
     pub sweep_pct: Vec<f64>,
+    /// Effective marginal tax shield on interest expense by period, from zero to one.
+    /// Set to zero when interest deductions cannot be used in the period.
+    pub interest_tax_shield_rate: Vec<f64>,
     /// Original term-loan principal used to calculate scheduled amortization.
     pub original_term_debt: f64,
     /// Optional maximum revolver balance. None means no facility cap is applied.
@@ -54,6 +57,8 @@ pub struct DebtItems {
     pub amortization_pct: ItemId,
     /// Cash sweep percentage series.
     pub sweep_pct: ItemId,
+    /// Effective marginal tax shield applied to interest expense.
+    pub interest_tax_shield_rate: ItemId,
     /// Interest expense on opening term debt.
     pub int_term: ItemId,
     /// Interest expense on opening revolver balance.
@@ -102,16 +107,17 @@ pub fn wire_debt(
         revolver_rate: ItemId(base + 3),
         amortization_pct: ItemId(base + 4),
         sweep_pct: ItemId(base + 5),
-        int_term: ItemId(base + 6),
-        int_revolver: ItemId(base + 7),
-        mandatory_amort: ItemId(base + 8),
-        cash_for_sweep: ItemId(base + 9),
-        revolver_repayment: ItemId(base + 10),
-        cash_after_revolver_repayment: ItemId(base + 11),
-        sweep: ItemId(base + 12),
-        term_debt_end: ItemId(base + 13),
-        revolver_draw: ItemId(base + 14),
-        revolver_end: ItemId(base + 15),
+        interest_tax_shield_rate: ItemId(base + 6),
+        int_term: ItemId(base + 7),
+        int_revolver: ItemId(base + 8),
+        mandatory_amort: ItemId(base + 9),
+        cash_for_sweep: ItemId(base + 10),
+        revolver_repayment: ItemId(base + 11),
+        cash_after_revolver_repayment: ItemId(base + 12),
+        sweep: ItemId(base + 13),
+        term_debt_end: ItemId(base + 14),
+        revolver_draw: ItemId(base + 15),
+        revolver_end: ItemId(base + 16),
     };
 
     builder.hybrid(
@@ -146,6 +152,11 @@ pub fn wire_debt(
         Statement::Assumption,
         schedule.sweep_pct.clone(),
     );
+    builder.input(
+        format!("{}_interest_tax_shield_rate", schedule.name_prefix),
+        Statement::Assumption,
+        schedule.interest_tax_shield_rate.clone(),
+    );
 
     // Beginning-balance interest avoids same-period debt circularity by default.
     builder.formula(
@@ -171,8 +182,11 @@ pub fn wire_debt(
         Statement::CashFlow,
         ref_(schedule.fcf_pre_debt)
             .sub(ref_(ids.mandatory_amort))
-            .sub(ref_(ids.int_term))
-            .sub(ref_(ids.int_revolver)),
+            .sub(
+                ref_(ids.int_term)
+                    .add(ref_(ids.int_revolver))
+                    .mul(c(1.0).sub(ref_(ids.interest_tax_shield_rate))),
+            ),
     );
     builder.formula(
         format!("{}_revolver_repayment", schedule.name_prefix),
@@ -245,6 +259,7 @@ fn validate_schedule(schedule: &DebtSchedule, period_count: usize) -> Result<(),
         || schedule.revolver_rate.len() != period_count
         || schedule.amortization_pct.len() != period_count
         || schedule.sweep_pct.len() != period_count
+        || schedule.interest_tax_shield_rate.len() != period_count
     {
         return Err(ModelError::InvalidAssumption(
             "debt schedule series must match the model period count".to_owned(),
@@ -292,10 +307,11 @@ fn validate_schedule(schedule: &DebtSchedule, period_count: usize) -> Result<(),
         .amortization_pct
         .iter()
         .chain(schedule.sweep_pct.iter())
+        .chain(schedule.interest_tax_shield_rate.iter())
     {
         if !percentage.is_finite() || !(0.0..=1.0).contains(percentage) {
             return Err(ModelError::InvalidAssumption(
-                "amortization and sweep percentages must be between zero and one".to_owned(),
+                "amortization, sweep and interest tax-shield percentages must be between zero and one".to_owned(),
             ));
         }
     }

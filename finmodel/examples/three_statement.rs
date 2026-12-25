@@ -23,6 +23,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let interest_rate = vec![0.06; 7];
     let revolver_rate: Vec<f64> = interest_rate.iter().map(|rate| rate + 0.02).collect();
 
+    let revenue_id = builder.next_item_id();
     let revenue = builder.hybrid(
         "revenue",
         Statement::Income,
@@ -102,6 +103,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             revolver_rate,
             amortization_pct: vec![0.125, 0.125, 0.125, 0.05, 0.05, 0.05, 0.05],
             sweep_pct: vec![0.0, 0.0, 0.0, 0.50, 0.50, 0.50, 0.50],
+            interest_tax_shield_rate: vec![0.25; 7],
             original_term_debt: 40.0,
             revolver_limit: Some(20.0),
             fcf_pre_debt,
@@ -141,33 +143,36 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .sub(ref_(capex))
             .add(ref_(net_new_debt)),
     );
+    let cash_id = finmodel::ItemId(builder.next_item_id().0 + 1);
     let cash_begin = builder.hybrid(
         "cash_begin",
         Statement::Balance,
         vec![Some(20.0), None, None, None, None, None, None],
-        prev(finmodel::ItemId(42)),
+        prev(cash_id),
     );
     let cash = builder.formula(
         "cash",
         Statement::Balance,
         ref_(cash_begin).add(ref_(net_cash_flow)),
     );
+    let ppe_id = finmodel::ItemId(builder.next_item_id().0 + 1);
     let ppe_begin = builder.hybrid(
         "ppe_begin",
         Statement::Balance,
         vec![Some(100.0), None, None, None, None, None, None],
-        prev(finmodel::ItemId(44)),
+        prev(ppe_id),
     );
     let _ppe_net = builder.formula(
         "ppe_net",
         Statement::Balance,
         ref_(ppe_begin).add(ref_(capex)).sub(ref_(da)),
     );
+    let retained_earnings_id = finmodel::ItemId(builder.next_item_id().0 + 1);
     let retained_begin = builder.hybrid(
         "retained_begin",
         Statement::Balance,
         vec![Some(80.0), None, None, None, None, None, None],
-        prev(finmodel::ItemId(46)),
+        prev(retained_earnings_id),
     );
     let _retained_earnings = builder.formula(
         "retained_earnings",
@@ -183,6 +188,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let solution = model.solve()?;
     assert!(solution.converged);
     println!("converged in {} iterations", solution.iterations);
+    let revenue_values = solution.by_name("revenue");
+    assert!((revenue_values[3] - 120.0 * 1.07).abs() < 1e-9);
     println!("THREE-STATEMENT MODEL");
     println!("{}", solution.to_table());
     solution

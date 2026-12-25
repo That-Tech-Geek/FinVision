@@ -15,6 +15,7 @@ The supplied prompt is the functional baseline. This log identifies places where
 | SPEC-009 | P1 | Balance checks | A generic balance check can pass a model that uses cash as an unexplained plug. | Keep checks caller-invoked as specified, but make the example derive cash from the cash-flow roll-forward and check balance separately. | Implemented on branch; CI pending |
 | SPEC-010 | P2 | Public getters | Required signatures return slices/scalars without a way to report missing item IDs or names. | Add checked `try_*` lookup methods; legacy convenience getters must have explicitly documented non-panicking fallback behavior or be adjusted to return `Result`. | Implemented on branch; CI pending |
 | SPEC-011 | P2 | WACC helper | `wacc(...)->f64` has no error channel for zero/negative capital or invalid inputs. | Preserve the requested helper signature only with documented preconditions; consider a checked alternative returning `Result`. | Implemented on branch; CI pending |
+| SPEC-012 | P1 | Debt cash waterfall | Subtracting gross interest from FCFF ignores the interest tax shield and can overstate revolver need / understate sweepable cash. | Model a period-specific effective interest tax-shield rate; default to zero where the deduction cannot be used, and apply the after-tax interest cost to the debt cash waterfall. | Implemented on branch; CI pending |
 
 ## Locked assumptions pending closure
 
@@ -23,7 +24,7 @@ The supplied prompt is the functional baseline. This log identifies places where
 - Opening-balance debt interest is the default. Ending-balance interest is an explicit circularity test.
 - The cash-flow statement's ending cash must reconcile to the balance-sheet cash line. Balance-sheet balance is a check, not a hidden plug.
 - DCF discounts unlevered FCFF at WACC; the example uses EBIT-based NOPAT plus D&A less capex and working-capital investment.
-- The debt waterfall repays the revolver from surplus before optional term-debt sweeps; any remaining surplus stays in cash.
+- The debt waterfall applies after-tax interest using an explicit period-specific effective interest tax-shield rate, repays the revolver from surplus before optional term-debt sweeps, and leaves any remaining surplus in cash.
 - V1 does not implement a configurable minimum-cash reserve or a typed insufficient-liquidity error when a facility limit is exhausted.
 
 ## Decision policy
