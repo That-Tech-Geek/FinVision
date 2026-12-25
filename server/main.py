@@ -1,164 +1,72 @@
-import logging
-import os
-import sys
-import json
+"""FinVision market research API.
+
+Deployment: Vercel serves the Vite frontend and this FastAPI application.
+Market data is sourced through the isolated yfinance adapter.
+"""
+
+from __future__ import annotations
+
 import asyncio
+import logging
+import math
 import time
-from contextlib import asynccontextmanager
 from datetime import datetime, timezone
-from typing import List, Dict, Any, Optional
+from typing import Any
 
-import httpx
-from fastapi import FastAPI, HTTPException, BackgroundTasks
-from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
 import yfinance as yf
-import firebase_admin
-from firebase_admin import credentials
-from google.cloud.firestore import AsyncClient
-from textblob import TextBlob
-from vaderSentiment.vaderSentiment import SentimentIntensityAnalyzer
+from fastapi import BackgroundTasks, FastAPI, HTTPException
 
-vader_analyzer = SentimentIntensityAnalyzer()
+from market_data import (
+    InvalidTicker,
+    QuoteUnavailable,
+    get_yfinance_quote,
+    normalize_ticker,
+)
+from sentiment import SentimentProcessor
 
-# Aggressive path resolution for Vercel
-_current_dir = os.path.dirname(os.path.abspath(__file__))
-if _current_dir not in sys.path:
-    sys.path.insert(0, _current_dir)
-
-from ingestion import IngestionEngine, SentimentProcessor, KeyRotator
-from market_data import InvalidTicker, QuoteUnavailable, get_yfinance_quote, normalize_ticker
-from stealth_utils import get_reddit_compliance_ua, get_stealth_headers
-
-# --- Logging ---
-logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(message)s",
+)
 logger = logging.getLogger("finvision")
 
-# --- Globals ---
-db = None
-ingestion_engine = None
-sentiment_processor = None # Lazy loaded
-rest_key_rotator = None # Global for quote cycling
-
-SENTIMENT_CACHE = {
-    "latest": {},
-    "historical": {},
-    "news": {}
-}
-
-# Short process-local cache: the dashboard polls more frequently than Yahoo
-# should be queried. This is a best-effort cache, not a market-data store.
-QUOTE_CACHE: Dict[str, tuple[float, Dict[str, Any]]] = {}
-QUOTE_CACHE_TTL_SECONDS = 20.0
-
-def get_processor():
-    global sentiment_processor
-    if sentiment_processor is None:
-        sentiment_processor = SentimentProcessor()
-    return sentiment_processor
-
-# --- Firebase Init (Safe) ---
-def init_firebase():
-    global db
-    if db: return db
-    try:
-        PROJECT_ID = os.getenv("GOOGLE_CLOUD_PROJECT", "finvision-68f62")
-        sa_json = os.getenv("FIREBASE_SERVICE_ACCOUNT_JSON")
-        if sa_json:
-            try:
-                info = json.loads(sa_json)
-                if "private_key" in info:
-                    info["private_key"] = info["private_key"].replace("\\n", "\n")
-                cred = credentials.Certificate(info)
-                if not firebase_admin._apps:
-                    firebase_admin.initialize_app(cred)
-                db = AsyncClient(project=info.get('project_id', PROJECT_ID))
-                logger.info(f"✅ Firestore initialized via JSON (Project: {info.get('project_id')})")
-                return db
-            except Exception as j_err:
-                logger.error(f"❌ JSON SA Parse Failed: {j_err}")
-        
-        sa_path = os.getenv("FIREBASE_SERVICE_ACCOUNT_PATH")
-        if sa_path and os.path.exists(sa_path):
-            cred = credentials.Certificate(sa_path)
-            if not firebase_admin._apps:
-                firebase_admin.initialize_app(cred)
-            db = AsyncClient(project=PROJECT_ID)
-            logger.info(f"✅ Firestore initialized via Path")
-            return db
-    except Exception as e:
-        logger.error(f"Firebase init failed: {e}")
-    return db
-
-# --- Lifespan ---
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    global ingestion_engine, rest_key_rotator
-    init_firebase()
-    
-    TICKERS = ["AAPL", "MSFT", "GOOGL", "AMZN", "TSLA", "NVDA", "BTC", "ETH"]
-    FINNHUB_KEYS = [os.getenv(f"FINNHUB_API_KEY_{i}") for i in range(1, 6)]
-    FINNHUB_KEYS = [k for k in FINNHUB_KEYS if k] or [os.getenv("FINNHUB_API_KEY")]
-    FINNHUB_KEYS = [k for k in FINNHUB_KEYS if k]
-    
-    rest_key_rotator = KeyRotator(FINNHUB_KEYS)
-
-    if os.getenv("VERCEL") != "1":
-        try:
-            ingestion_engine = IngestionEngine(db, TICKERS, FINNHUB_KEYS)
-            asyncio.create_task(ingestion_engine.start())
-            logger.info("Ingestion Engine started")
-        except Exception as e:
-            logger.error(f"Ingestion start failed: {e}")
-    else:
-        logger.info("Skipping Ingestion Engine on Vercel")
-        
-    yield
-    if ingestion_engine:
-        try: ingestion_engine.stop()
-        except: pass
-
-app = FastAPI(title="FinVision Terminal API", lifespan=lifespan)
+app = FastAPI(title="FinVision Market API", version="1.0.0")
 application = app
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+sentiment_processor = SentimentProcessor()
+sentiment_cache: dict[str, dict[str, Any]] = {}
 
-# --- Logic ---
-class TickerBatch(BaseModel):
-    tickers: List[str]
+QUOTE_CACHE: dict[str, tuple[float, dict[str, Any]]] = {}
+QUOTE_CACHE_TTL_SECONDS = 20.0
 
-async def process_ticker_logic(ticker: str):
-    ticker = ticker.upper().strip()
-    proc = get_processor()
-    try:
-        t = yf.Ticker(ticker)
-        news = await asyncio.wait_for(asyncio.to_thread(lambda: t.news), timeout=10.0)
-        titles = [n["title"] for n in news if n.get("title")]
-        if not titles: return
-        scores = [proc.analyze(title) for title in titles]
-        avg_score = sum(scores) / len(scores)
-        now = datetime.now(timezone.utc)
-        SENTIMENT_CACHE["latest"][ticker] = {"ticker": ticker, "score": avg_score, "timestamp": now}
-        if ticker not in SENTIMENT_CACHE["historical"]: SENTIMENT_CACHE["historical"][ticker] = []
-        SENTIMENT_CACHE["historical"][ticker].append({"ticker": ticker, "score": avg_score, "timestamp": now, "volume": len(titles)})
-        SENTIMENT_CACHE["historical"][ticker] = SENTIMENT_CACHE["historical"][ticker][-500:]
-        if db:
-            await db.collection("sentimentLatest").document(ticker).set({"ticker": ticker, "score": avg_score, "timestamp": now})
-    except Exception as e:
-        logger.error(f"Processing failed for {ticker}: {e}")
 
-# --- API Endpoints ---
-@app.get("/api/v1/sentiment/health")
-def health():
-    return {"status": "ok", "db": db is not None, "rotator": rest_key_rotator is not None}
+def _sanitize(value: Any) -> Any:
+    """Convert non-finite floats to null so API responses remain valid JSON."""
+    if isinstance(value, dict):
+        return {key: _sanitize(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_sanitize(item) for item in value]
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
+    return value
 
-async def _load_cached_quote(symbol: str) -> Dict[str, Any]:
+
+def _to_timestamp(value: Any) -> float:
+    """Convert Yahoo's published timestamp to UTC epoch seconds."""
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return float(value)
+    if isinstance(value, str):
+        try:
+            parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+            if parsed.tzinfo is None:
+                parsed = parsed.replace(tzinfo=timezone.utc)
+            return parsed.timestamp()
+        except ValueError:
+            pass
+    return datetime.now(timezone.utc).timestamp()
+
+
+async def _load_cached_quote(symbol: str) -> dict[str, Any]:
     now = time.monotonic()
     cached = QUOTE_CACHE.get(symbol)
     if cached and now - cached[0] < QUOTE_CACHE_TTL_SECONDS:
@@ -171,20 +79,110 @@ async def _load_cached_quote(symbol: str) -> Dict[str, Any]:
         )
     except asyncio.TimeoutError as exc:
         raise HTTPException(
-            status_code=504, detail="Yahoo Finance quote request timed out."
+            status_code=504,
+            detail="Yahoo Finance quote request timed out.",
         ) from exc
     except QuoteUnavailable as exc:
         logger.warning("Quote unavailable for %s: %s", symbol, exc)
         raise HTTPException(
-            status_code=502, detail="Quote data is unavailable from Yahoo Finance."
+            status_code=502,
+            detail="Quote data is unavailable from Yahoo Finance.",
         ) from exc
 
     QUOTE_CACHE[symbol] = (time.monotonic(), quote)
     return {**quote, "cached": False}
 
 
+def _news_fields(item: dict[str, Any]) -> tuple[str, str, str, float] | None:
+    """Normalize Yahoo's current and legacy news item shapes."""
+    content = item.get("content", item)
+    if not isinstance(content, dict):
+        return None
+
+    title = content.get("title") or content.get("summary")
+    if not title:
+        return None
+
+    provider = content.get("provider", {})
+    if isinstance(provider, dict):
+        publisher = provider.get("displayName", "FINANCIAL NEWS")
+    else:
+        publisher = item.get("publisher", "FINANCIAL NEWS")
+
+    canonical = content.get("canonicalUrl", {})
+    link = canonical.get("url", "") if isinstance(canonical, dict) else ""
+    link = link or item.get("link", "")
+    published = content.get("pubDate", content.get("providerPublishTime"))
+    return str(title), str(publisher), str(link), _to_timestamp(published)
+
+
+async def _fetch_news(ticker: str) -> list[dict[str, Any]]:
+    symbol = normalize_ticker(ticker)
+    stock = yf.Ticker(symbol)
+    raw_news = await asyncio.wait_for(
+        asyncio.to_thread(lambda: stock.news),
+        timeout=15.0,
+    )
+
+    news: list[dict[str, Any]] = []
+    for raw_item in raw_news or []:
+        fields = _news_fields(raw_item)
+        if fields is None:
+            continue
+
+        title, publisher, link, timestamp = fields
+        score = sentiment_processor.analyze(title)
+        news.append({
+            "title": title,
+            "publisher": publisher,
+            "link": link,
+            "timestamp": timestamp,
+            "time": datetime.fromtimestamp(
+                timestamp, tz=timezone.utc
+            ).strftime("%Y-%m-%d %H:%M UTC"),
+            "sentiment": {
+                "score": score,
+                "label": sentiment_processor.label(score),
+            },
+        })
+    return news
+
+
+def _correlation(
+    sentiment_by_day: dict[str, float],
+    price_returns: dict[str, float],
+) -> tuple[float, int]:
+    pairs = [
+        (sentiment, price_returns[day])
+        for day, sentiment in sentiment_by_day.items()
+        if day in price_returns
+    ]
+    if len(pairs) < 3:
+        return 0.0, len(pairs)
+
+    sentiment_values = [pair[0] for pair in pairs]
+    price_values = [pair[1] for pair in pairs]
+    sentiment_mean = sum(sentiment_values) / len(pairs)
+    price_mean = sum(price_values) / len(pairs)
+    numerator = sum(
+        (sentiment - sentiment_mean) * (price - price_mean)
+        for sentiment, price in pairs
+    )
+    sentiment_ss = sum((value - sentiment_mean) ** 2 for value in sentiment_values)
+    price_ss = sum((value - price_mean) ** 2 for value in price_values)
+    denominator = math.sqrt(sentiment_ss * price_ss)
+    return (numerator / denominator if denominator else 0.0), len(pairs)
+
+
+@app.get("/api/v1/sentiment/health")
+def health() -> dict[str, str]:
+    """Return API and provider readiness without making an upstream request."""
+    return {"status": "ok", "quote_provider": "yfinance"}
+
+
 @app.get("/api/v1/sentiment/quote/{ticker}")
-async def get_quote(ticker: str):
+async def get_quote(ticker: str) -> dict[str, Any]:
+    """Return one normalized quote, cached briefly to reduce upstream requests."""
     try:
         symbol = normalize_ticker(ticker)
     except InvalidTicker as exc:
@@ -193,17 +191,20 @@ async def get_quote(ticker: str):
 
 
 @app.get("/api/v1/market/quotes")
-async def get_market_quotes(tickers: str):
+async def get_market_quotes(tickers: str) -> dict[str, Any]:
+    """Return up to 20 quotes; report per-symbol failures without losing the batch."""
     requested = list(dict.fromkeys(
         ticker.strip() for ticker in tickers.split(",") if ticker.strip()
     ))
     if not requested:
         raise HTTPException(
-            status_code=422, detail="Provide at least one comma-separated ticker."
+            status_code=422,
+            detail="Provide at least one comma-separated ticker.",
         )
     if len(requested) > 20:
         raise HTTPException(
-            status_code=422, detail="A maximum of 20 tickers is allowed per request."
+            status_code=422,
+            detail="A maximum of 20 tickers is allowed per request.",
         )
 
     try:
@@ -211,10 +212,9 @@ async def get_market_quotes(tickers: str):
     except InvalidTicker as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
-    # Limit fan-out to avoid opening too many Yahoo Finance requests at once.
     semaphore = asyncio.Semaphore(4)
 
-    async def fetch_one(symbol: str) -> Dict[str, Any]:
+    async def fetch_one(symbol: str) -> dict[str, Any]:
         async with semaphore:
             try:
                 return await _load_cached_quote(symbol)
@@ -224,48 +224,77 @@ async def get_market_quotes(tickers: str):
     results = await asyncio.gather(*(fetch_one(symbol) for symbol in symbols))
     return {"quotes": results, "count": len(results)}
 
-def sanitize(obj):
-    import math
-    if isinstance(obj, dict):
-        return {k: sanitize(v) for k, v in obj.items()}
-    elif isinstance(obj, list):
-        return [sanitize(x) for x in obj]
-    elif isinstance(obj, float) and (math.isnan(obj) or math.isinf(obj)):
-        return None
-    return obj
 
 @app.get("/api/v1/sentiment/ticker/{ticker}")
-async def get_details(ticker: str, start: Optional[str] = None, end: Optional[str] = None):
+async def get_details(
+    ticker: str,
+    start: str | None = None,
+    end: str | None = None,
+) -> dict[str, Any]:
+    """Return company metadata, valuation ratios and daily historical prices."""
     try:
-        t_symbol = ticker.upper().strip()
-        logger.info(f"Fetching details for {t_symbol} | Range: {start} to {end}")
-        t = yf.Ticker(t_symbol)
-        
-        if start and end and start.strip() and end.strip():
-            hist = await asyncio.to_thread(lambda: t.history(start=start, end=end))
+        symbol = normalize_ticker(ticker)
+    except InvalidTicker as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    if bool(start) != bool(end):
+        raise HTTPException(
+            status_code=422,
+            detail="Both start and end dates are required for a custom range.",
+        )
+
+    try:
+        stock = yf.Ticker(symbol)
+        if start and end:
+            history = await asyncio.wait_for(
+                asyncio.to_thread(
+                    lambda: stock.history(
+                        start=start, end=end, interval="1d", auto_adjust=False
+                    )
+                ),
+                timeout=15.0,
+            )
         else:
-            hist = await asyncio.to_thread(lambda: t.history(period="1mo"))
-            
-        history = []
-        if not hist.empty:
-            for idx, row in hist.iterrows():
-                history.append({
-                    "time": idx.strftime('%Y-%m-%d'),
-                    "value": round(float(row["Close"]), 2),
-                    "volume": int(row["Volume"])
+            history = await asyncio.wait_for(
+                asyncio.to_thread(
+                    lambda: stock.history(
+                        period="1mo", interval="1d", auto_adjust=False
+                    )
+                ),
+                timeout=15.0,
+            )
+
+        history_rows: list[dict[str, Any]] = []
+        if history is not None and not history.empty:
+            for index, row in history.iterrows():
+                close = float(row["Close"])
+                volume = int(row["Volume"]) if not math.isnan(float(row["Volume"])) else 0
+                history_rows.append({
+                    "time": index.strftime("%Y-%m-%d"),
+                    "value": round(close, 6),
+                    "volume": volume,
                 })
-        
-        logger.info(f"Retrieved {len(history)} data points for {t_symbol}")
-        info = await asyncio.wait_for(asyncio.to_thread(lambda: t.info), timeout=15.0)
-        res_data = {
-            "ticker": ticker.upper(),
-            "name": info.get("longName", ticker.upper()),
+
+        try:
+            info = await asyncio.wait_for(
+                asyncio.to_thread(lambda: stock.info),
+                timeout=12.0,
+            )
+            info = info or {}
+        except Exception as exc:
+            logger.info("Company metadata unavailable for %s: %s", symbol, exc)
+            info = {}
+
+        currency = info.get("currency")
+        if not currency:
+            currency = "INR" if symbol.endswith((".NS", ".BO")) else "USD"
+
+        return _sanitize({
+            "ticker": symbol,
+            "name": info.get("longName", symbol),
             "sector": info.get("sector", "N/A"),
             "industry": info.get("industry", "N/A"),
-            "currency": (
-                "INR" if ticker.upper().endswith(".NS") or ticker.upper().endswith(".BO") 
-                else info.get("currency", "USD")
-            ),
+            "currency": currency,
             "summary": info.get("longBusinessSummary", "N/A"),
             "stats": {
                 "Market Cap": info.get("marketCap"),
@@ -276,156 +305,141 @@ async def get_details(ticker: str, start: Optional[str] = None, end: Optional[st
                 "52W High": info.get("fiftyTwoWeekHigh"),
                 "52W Low": info.get("fiftyTwoWeekLow"),
                 "Analyst Target": info.get("targetMeanPrice"),
-                "Recommendation": info.get("recommendationKey", "N/A").upper(),
+                "Recommendation": str(
+                    info.get("recommendationKey", "N/A")
+                ).upper(),
                 "Short Ratio": info.get("shortRatio"),
-                "Debt/Equity": info.get("debtToEquity")
+                "Debt/Equity": info.get("debtToEquity"),
             },
-            "history": history
-        }
-        return sanitize(res_data)
-    except: raise HTTPException(status_code=502)
+            "history": history_rows,
+        })
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.exception("Company data fetch failed for %s", symbol)
+        raise HTTPException(
+            status_code=502,
+            detail="Company data is unavailable from Yahoo Finance.",
+        ) from exc
+
 
 @app.get("/api/v1/sentiment/news/{ticker}")
-async def get_news(ticker: str):
-    ticker = ticker.upper().strip()
+async def get_news(ticker: str) -> dict[str, Any]:
+    """Return normalized Yahoo headlines with VADER sentiment and price correlation."""
     try:
-        t = yf.Ticker(ticker)
-        news_data = await asyncio.wait_for(asyncio.to_thread(lambda: t.news), timeout=10.0)
-        
-        if not news_data:
-            return {"news": [], "time_series": []}
+        symbol = normalize_ticker(ticker)
+        stock = yf.Ticker(symbol)
+        news = await _fetch_news(symbol)
 
-        # Prepare items for bulk analysis
-        news_items = []
-        headlines = []
-        for n in news_data:
-            content = n.get('content', n)
-            title = content.get('title', content.get('summary', ''))
-            if not title: continue
-            
-            pub_date = content.get('pubDate', content.get('providerPublishTime'))
-            ts = 0
-            if isinstance(pub_date, int): ts = pub_date
-            elif isinstance(pub_date, str):
-                try: ts = datetime.fromisoformat(pub_date.replace('Z', '+00:00')).timestamp()
-                except: ts = datetime.now().timestamp()
-            else: ts = datetime.now().timestamp()
-
-            item = {
-                "title": title,
-                "publisher": content.get('provider', {}).get('displayName', n.get('publisher', 'FINANCIAL NEWS')),
-                "link": content.get('canonicalUrl', {}).get('url', n.get('link', '')),
-                "timestamp": ts,
-                "time": datetime.fromtimestamp(ts).strftime('%Y-%m-%d %H:%M')
+        if not news:
+            return {
+                "news": [],
+                "time_series": [],
+                "correlation": 0.0,
+                "sample_size": 0,
             }
-            news_items.append(item)
-            headlines.append(title)
 
-        # Bulk analyze via sidecar
-        analyzed_results = []
-        try:
-            # Optimize for Vercel: use VERCEL_URL if available, otherwise local sidecar
-            vercel_url = os.getenv("VERCEL_URL")
-            sidecar_base = f"https://{vercel_url}" if vercel_url else "http://localhost:3001"
-            # On Vercel, the endpoint is /api/analyze (from api/analyze.js)
-            # Locally, it's /analyze (from server.mjs)
-            sidecar_endpoint = f"{sidecar_base}/api/analyze" if vercel_url else f"{sidecar_base}/analyze"
-            
-            async with httpx.AsyncClient() as client:
-                # Use bulk endpoint with 'headlines'
-                resp = await client.post(sidecar_endpoint, json={"headlines": headlines}, timeout=30.0)
-                if resp.status_code == 200:
-                    analyzed_results = resp.json()
-                else:
-                    logger.error(f"Sidecar returned {resp.status_code}: {resp.text}")
-                    analyzed_results = [{"sentiment": "neutral", "score": 0.5} for _ in headlines]
-        except Exception as e:
-            logger.error(f"Sidecar analysis failed: {e}")
-            # Fallback
-            analyzed_results = [{"sentiment": "neutral", "score": 0.5} for _ in headlines]
+        groups: dict[str, list[float]] = {}
+        for item in news:
+            day = datetime.fromtimestamp(
+                item["timestamp"], tz=timezone.utc
+            ).strftime("%Y-%m-%d")
+            groups.setdefault(day, []).append(item["sentiment"]["score"])
 
-        # Combine results and group by date
-        final_news = []
-        date_groups = {}
-        
-        # Fetch historical prices for correlation
-        hist = ticker_obj.history(period="1mo")
-        price_changes = hist['Close'].pct_change().dropna().to_dict()
+        sentiment_by_day = {
+            day: sum(scores) / len(scores)
+            for day, scores in groups.items()
+        }
+        time_series = [
+            {"time": day, "value": round(score, 4)}
+            for day, score in sorted(sentiment_by_day.items())
+        ]
 
-        for i, item in enumerate(news_items):
-            analysis = analyzed_results[i] if i < len(analyzed_results) else {"sentiment": "neutral", "score": 0.0}
-            score = float(analysis.get('score', 0.0))
-            label = analysis.get('sentiment', 'neutral').lower()
+        price_returns: dict[str, float] = {}
+        history = await asyncio.wait_for(
+            asyncio.to_thread(
+                lambda: stock.history(
+                    period="1mo", interval="1d", auto_adjust=False
+                )
+            ),
+            timeout=15.0,
+        )
+        if history is not None and not history.empty and "Close" in history:
+            closes = history["Close"].dropna()
+            for index in range(1, len(closes)):
+                previous = float(closes.iloc[index - 1])
+                current = float(closes.iloc[index])
+                if previous:
+                    day = closes.index[index].strftime("%Y-%m-%d")
+                    price_returns[day] = (current / previous) - 1.0
 
-            if label == 'neutral' or abs(score) < 0.01:
-                v_score = vader_analyzer.polarity_scores(item['title'])['compound']
-                b_score = TextBlob(item['title']).sentiment.polarity
-                score = (v_score * 0.7) + (b_score * 0.3)
-                label = 'positive' if score > 0.05 else ('negative' if score < -0.05 else 'neutral')
+        correlation, sample_size = _correlation(
+            sentiment_by_day, price_returns
+        )
+        average_score = sum(
+            item["sentiment"]["score"] for item in news
+        ) / len(news)
+        now = datetime.now(timezone.utc)
+        sentiment_cache[symbol] = {
+            "latest": {
+                "ticker": symbol,
+                "score": average_score,
+                "timestamp": now.isoformat(),
+            },
+            "historical": [{
+                "ticker": symbol,
+                "score": average_score,
+                "timestamp": now.isoformat(),
+                "volume": len(news),
+            }],
+        }
 
-            sentiment_obj = {"score": score, "label": label}
-            item["sentiment"] = sentiment_obj
-            final_news.append(item)
-
-            dt_str = datetime.fromtimestamp(item['timestamp']).strftime('%Y-%m-%d')
-            if dt_str not in date_groups:
-                date_groups[dt_str] = {"sum": 0, "count": 0}
-            date_groups[dt_str]["sum"] += score
-            date_groups[dt_str]["count"] += 1
-
-        # Generate time series and Correlation
-        time_series = []
-        s_vals = []
-        p_vals = []
-        for d in sorted(date_groups.keys()):
-            avg_s = date_groups[d]["sum"] / date_groups[d]["count"]
-            time_series.append({"time": d, "value": round(avg_s, 4)})
-            for p_date, p_change in price_changes.items():
-                if p_date.strftime('%Y-%m-%d') == d:
-                    s_vals.append(avg_s)
-                    p_vals.append(p_change)
-                    break
-
-        correlation = 0.0
-        if len(s_vals) > 2:
-            try:
-                mean_s = sum(s_vals)/len(s_vals)
-                mean_p = sum(p_vals)/len(p_vals)
-                num = sum((s - mean_s) * (p - mean_p) for s, p in zip(s_vals, p_vals))
-                den = (sum((s - mean_s)**2 for s in s_vals) * sum((p - mean_p)**2 for p in p_vals))**0.5
-                correlation = num / den if den != 0 else 0.0
-            except: correlation = 0.0
-
-        # Update global cache for aggregate display
-        if final_news:
-            total_score = sum(n["sentiment"]["score"] for n in final_news)
-            avg_score = total_score / len(final_news)
-            now = datetime.now(timezone.utc)
-            SENTIMENT_CACHE["latest"][ticker] = {"ticker": ticker, "score": avg_score, "timestamp": now}
-            if ticker not in SENTIMENT_CACHE["historical"]: SENTIMENT_CACHE["historical"][ticker] = []
-            SENTIMENT_CACHE["historical"][ticker].append({"ticker": ticker, "score": avg_score, "timestamp": now, "volume": len(final_news)})
-            SENTIMENT_CACHE["historical"][ticker] = SENTIMENT_CACHE["historical"][ticker][-500:]
-
-        return sanitize({
-            "news": final_news,
+        return _sanitize({
+            "news": news,
             "time_series": time_series,
             "correlation": correlation,
-            "sample_size": len(s_vals)
+            "sample_size": sample_size,
         })
-    except Exception as e:
-        logger.error(f"get_news failed for {ticker}: {e}")
-        return {"news": [], "time_series": [], "correlation": 0.0, "sample_size": 0}
+    except InvalidTicker as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.exception("News fetch failed for %s", ticker)
+        raise HTTPException(
+            status_code=502,
+            detail="News or price history is unavailable from Yahoo Finance.",
+        ) from exc
+
 
 @app.get("/api/v1/sentiment/fallback/sentiment/{ticker}")
-async def get_fallback(ticker: str):
-    t = ticker.upper()
-    return {"latest": SENTIMENT_CACHE["latest"].get(t), "historical": SENTIMENT_CACHE["historical"].get(t, [])}
+async def get_fallback(ticker: str) -> dict[str, Any]:
+    """Return the latest sentiment cached by this backend instance."""
+    try:
+        symbol = normalize_ticker(ticker)
+    except InvalidTicker as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    cached = sentiment_cache.get(symbol, {})
+    return {
+        "latest": cached.get("latest"),
+        "historical": cached.get("historical", []),
+    }
+
+
+async def process_ticker_logic(ticker: str) -> None:
+    """Refresh the instance-local sentiment cache for a symbol."""
+    await get_news(ticker)
+
 
 @app.post("/api/v1/sentiment/process/{ticker}")
-async def process_ticker(ticker: str, background_tasks: BackgroundTasks):
-    background_tasks.add_task(process_ticker_logic, ticker)
+async def process_ticker(
+    ticker: str,
+    background_tasks: BackgroundTasks,
+) -> dict[str, str]:
+    """Queue a sentiment refresh for a ticker and return immediately."""
+    try:
+        symbol = normalize_ticker(ticker)
+    except InvalidTicker as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    background_tasks.add_task(process_ticker_logic, symbol)
     return {"message": "Processing"}
-
-if __name__ == "__main__":
-    import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8086)
