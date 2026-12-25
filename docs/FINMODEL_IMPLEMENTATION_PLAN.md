@@ -2,7 +2,7 @@
 
 **Target:** `finmodel`, a stable-Rust library for integrated three-statement financial modeling, deterministic circularity resolution, debt schedules, DCF valuation, and sensitivity analysis.
 
-**Status (25 December 2026):** The implementation is on `feat/finmodel-rust-overhaul`. The code commit `80f4c60062bc8d3e8d69d2b49c9c4a4d6e7ea61f` passed the hosted stable-Rust workflow: format, all-target tests, Clippy with warnings denied, rustdoc, and the seven-year example. The branch remains unmerged and the PR remains draft. Green CI validates the current implementation, not a production-ready accounting product.
+**Status (25 December 2026):** The Rust engine and PyO3 bridge have been merged into the repository, and the Python distribution `finvision` v0.1.0 is published on PyPI. The stable-Rust checks run through the unified repository CI workflow. Green CI validates the current implementation, not a production-ready accounting product.
 
 ## Current implementation snapshot
 
@@ -13,16 +13,16 @@
 | Debt schedule | Implemented with after-tax interest tax shield, facility cap, revolver repayment and cash sweep | Add minimum-cash and facility-exhaustion diagnostics; stress-test liquidity limits |
 | DCF / WACC / sensitivity | Implemented; golden and monotonicity tests pass | Broader valuation domain and scenario review |
 | Seven-year example | Executed successfully in CI; balance/cash checks and revenue-growth assertion pass | Review assumptions and historical-data provenance |
-| CI workflow | All gates passed on code commit `80f4c600` | Keep CI green as changes continue |
-| FinVision app integration | Deferred | Separate architecture decision |
+| CI workflow | Unified Rust, Python, backend, frontend and documentation gates | Keep CI green as changes continue |
+| Terminal integration | Deferred | The independent `finvision` Python package is published; importing model workflows into the terminal remains a separate decision |
 
 The status table describes code present on the branch, not a release claim. CI results are the source of truth for pass/fail gates.
 
 ## 1. Repository audit and transition decision
 
-The existing `FinVision` repository is a React/Vite application with a Python/FastAPI backend, serverless API code, and Firebase/Vercel/OpenRun deployment artifacts. Its frontend already occupies the root `src/` directory.
+The existing `FinVision` repository is a React/Vite application with one FastAPI backend, deployed together through Vercel. Market data is accessed through a yfinance adapter. The modelling engine and Python package remain independently testable. The frontend occupies the root `src/` directory.
 
-**Decision:** add the Rust crate at `finmodel/` rather than replacing root `src/` or deleting the existing terminal. This keeps the current product runnable while the financial engine is developed as an independently testable library. No cross-language integration is part of the initial engine scope.
+**Decision:** add the Rust crate at `finmodel/` rather than replacing root `src/` or deleting the existing terminal. This keeps the current product runnable while the financial engine remains independently testable. The PyO3 bridge exposes the engine to the published Python package; the web terminal does not import or duplicate the modelling formulas.
 
 ### Target crate layout
 
@@ -147,10 +147,10 @@ finmodel/
 ### Phase 5 — Quality, CI, and release hardening
 
 **Work**
-- Add GitHub Actions for format, test, Clippy with warnings denied, docs, and example execution on stable Rust.
-- Run the complete invariant suite and inspect all warnings.
-- Verify package metadata, licensing, README quickstart, and API docs.
-- Keep the root FinVision frontend/backend CI and deployment paths independent of the Rust crate.
+- Run Rust formatting, tests, Clippy with warnings denied, docs, and example execution in the unified repository CI workflow.
+- Run the Python binding and package tests as part of the same CI workflow.
+- Verify package metadata, README quickstart, API docs, and tagged PyPI releases.
+- Keep the Vercel application deployment separate from the PyPI library release.
 
 **Exit gate**
 - [x] `cargo fmt --all -- --check` passes on code commit `80f4c600`.
@@ -161,9 +161,9 @@ finmodel/
 - [x] CI runs on pushes and pull requests.
 - [ ] No secrets, credentials, generated data, or build artifacts are committed.
 
-### Phase 6 — FinVision integration (deferred)
+### Phase 6 — FinVision integration (partially delivered)
 
-Do not couple the core crate to React, FastAPI, Firebase, or market-data vendors. Once the crate is stable, decide separately whether to expose it through a Python binding, WASM module, or a versioned service API. Any adapter must treat the Rust engine as the sole calculation authority and must not duplicate finance formulas in the UI.
+Do not couple the core crate to React, FastAPI, or market-data vendors. The PyO3 bridge and published Python package are already delivered; any future WASM module or versioned service API must be separately scoped. Every adapter must treat the Rust engine as the sole calculation authority and must not duplicate finance formulas in the UI.
 
 **Exit gate**
 - [ ] Integration is separately scoped and reviewed.

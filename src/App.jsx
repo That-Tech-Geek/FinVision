@@ -1,17 +1,10 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import ErrorBoundary from './ErrorBoundary';
-import { db, auth, googleProvider } from './firebase';
-import { onAuthStateChanged, signInWithPopup, signOut, signInAnonymously } from 'firebase/auth';
-import { collection, query, where, onSnapshot, orderBy, limit } from 'firebase/firestore';
-import { 
-  Activity, Search, Settings, User, Bell, ChevronDown, 
-  TrendingUp, TrendingDown, RefreshCw, LogOut, Info, Clock, Landmark
-} from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { Activity, User, RefreshCw } from 'lucide-react';
 import SentimentChart from './SentimentChart';
 import PriceChart from './PriceChart';
 
-const TICKERS = ["AAPL", "MSFT", "GOOGL", "AMZN", "TSLA", "NVDA", "BTC", "ETH", "SOL", "DOGE"];
+const TICKERS = ["AAPL", "MSFT", "GOOGL", "AMZN", "TSLA", "NVDA", "BTC-USD", "ETH-USD", "SOL-USD", "DOGE-USD"];
 const INDICES = ["^GSPC", "^IXIC", "^DJI", "^VIX", "^RUT", "CL=F", "GC=F"];
 const ALL_WATCHED = [...INDICES, ...TICKERS];
 
@@ -19,16 +12,13 @@ function App() {
   const [selectedTicker, setSelectedTicker] = useState("AAPL");
   const [command, setCommand] = useState("");
   const [latestData, setLatestData] = useState(null);
-  const [historicalData, setHistoricalData] = useState([]);
   const [newsFeed, setNewsFeed] = useState([]);
   const [sentimentSeries, setSentimentSeries] = useState([]);
   const [marketData, setMarketData] = useState(null);
   const [loading, setLoading] = useState(false);
-  const [marketLoading, setMarketLoading] = useState(false);
-  const [error, setError] = useState(null);
   const [activeTab, setActiveTab] = useState('market');
   const [livePrice, setLivePrice] = useState(null);
-  const [orderBook, setOrderBook] = useState({ bids: [], asks: [] });
+  const [watchlistQuotes, setWatchlistQuotes] = useState({});
   const [correlation, setCorrelation] = useState(0.0);
   const [sampleSize, setSampleSize] = useState(0);
   const [dateRange, setDateRange] = useState({ start: null, end: null });
@@ -44,10 +34,42 @@ function App() {
   };
 
   useEffect(() => {
+    let active = true;
+
+    const fetchWatchlistQuotes = async () => {
+      try {
+        const API_URL = import.meta.env.VITE_API_URL || '';
+        const symbols = encodeURIComponent(ALL_WATCHED.join(','));
+        const res = await fetch(`${API_URL}/api/v1/market/quotes?tickers=${symbols}`);
+        if (!res.ok) return;
+
+        const data = await res.json();
+        if (!active) return;
+
+        const nextQuotes = {};
+        (data.quotes || []).forEach((quote) => {
+          if (quote && quote.ticker && Number.isFinite(quote.price)) {
+            nextQuotes[quote.ticker] = quote;
+          }
+        });
+        setWatchlistQuotes(nextQuotes);
+      } catch (err) {
+        console.error("Watchlist quote fetch failed:", err);
+      }
+    };
+
+    fetchWatchlistQuotes();
+    const interval = setInterval(fetchWatchlistQuotes, 60000);
+
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
+  }, []);
+
+  useEffect(() => {
     const fetchMarketData = async () => {
-      setMarketLoading(true);
       setMarketData(null); // Clear stale data
-      setHistoricalData([]); // Clear stale chart
       try {
         const API_URL = import.meta.env.VITE_API_URL || '';
         let url = `${API_URL}/api/v1/sentiment/ticker/${selectedTicker}`;
@@ -60,14 +82,9 @@ function App() {
         if (res.ok) {
           const data = await res.json();
           setMarketData(data);
-          if (data.history) {
-            setHistoricalData(data.history);
-          }
         }
       } catch (err) {
         console.error("Market fetch failed:", err);
-      } finally {
-        setMarketLoading(false);
       }
     };
     fetchMarketData();
@@ -100,16 +117,6 @@ function App() {
           const data = await res.json();
           setLivePrice(data);
           
-          const price = data.price;
-          const newBids = Array.from({length: 8}, (_, i) => ({
-            price: price - (i * 0.05 + Math.random() * 0.01),
-            size: (Math.random() * 500).toFixed(0)
-          }));
-          const newAsks = Array.from({length: 8}, (_, i) => ({
-            price: price + (i * 0.05 + Math.random() * 0.01),
-            size: (Math.random() * 500).toFixed(0)
-          })).reverse();
-          setOrderBook({ bids: newBids, asks: newAsks });
         }
       } catch (err) {
         console.error("Quote poll failed:", err);
@@ -124,12 +131,6 @@ function App() {
           if (res.ok) {
             const data = await res.json();
             if (data && data.latest) setLatestData(data.latest);
-            if (data && Array.isArray(data.historical)) {
-                setHistoricalData(data.historical.map(d => ({
-                    ...d,
-                    timestamp: d.timestamp ? (typeof d.timestamp === 'string' ? new Date(d.timestamp).getTime() / 1000 : d.timestamp) : Date.now()/1000
-                })));
-            }
           }
         } catch (err) {
           console.error("Fallback poll failed:", err);
@@ -138,7 +139,7 @@ function App() {
     
     pollQuote();
     pollFallback();
-    const quoteInterval = setInterval(pollQuote, 10000);
+    const quoteInterval = setInterval(pollQuote, 30000);
     const fallbackInterval = setInterval(pollFallback, 5000);
 
     return () => {
@@ -177,7 +178,7 @@ function App() {
       const API_URL = import.meta.env.VITE_API_URL || '';
       await fetch(`${API_URL}/api/v1/sentiment/process/${selectedTicker}`, { method: 'POST' });
     } catch (err) {
-      setError("Update failed.");
+      console.error("Market intelligence update failed:", err);
     } finally {
       setTimeout(() => setLoading(false), 2000);
     }
@@ -192,21 +193,27 @@ function App() {
   };
 
   const WatchlistItem = ({ ticker, selected, onClick }) => {
-    const change = (Math.sin(ticker.charCodeAt(0)) * 1.5).toFixed(2);
-    const isUp = parseFloat(change) > 0;
-    const currency = ticker.endsWith('.NS') || ticker.endsWith('.BO') ? 'INR' : 'USD';
-    const dummyPrice = (100 + Math.random() * 900).toLocaleString(undefined, { minimumFractionDigits: 2 });
+    const quote = watchlistQuotes[ticker];
+    const change = Number.isFinite(quote?.change) ? quote.change : null;
+    const isUp = change !== null && change >= 0;
+    const currency = quote?.currency || (ticker.endsWith('.NS') || ticker.endsWith('.BO') ? 'INR' : 'USD');
+    const price = Number.isFinite(quote?.price)
+      ? quote.price.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+      : '—';
     
     return (
       <div className={`bb-list-item ${selected ? 'active' : ''}`} onClick={onClick}>
         <div style={{ display: 'flex', flexDirection: 'column' }}>
           <span style={{ fontWeight: 600, color: selected ? 'var(--accent-amber)' : 'white' }}>{ticker.replace('^', '')}</span>
           <span style={{ fontSize: '10px', color: 'var(--text-dim)' }}>
-            {getCurrencySymbol(currency)}{dummyPrice}
+            {quote ? getCurrencySymbol(currency) : ''}{price}
           </span>
         </div>
-        <span className={isUp ? 'value-up' : 'value-down'} style={{ fontSize: '10px' }}>
-          {isUp ? '▲' : '▼'} {Math.abs(change)}%
+        <span
+          className={change === null ? '' : (isUp ? 'value-up' : 'value-down')}
+          style={{ fontSize: '10px', color: change === null ? 'var(--text-dim)' : undefined }}
+        >
+          {change === null ? '—' : `${isUp ? '▲' : '▼'} ${Math.abs(change).toFixed(2)}%`}
         </span>
       </div>
     );
@@ -379,19 +386,16 @@ function App() {
         </main>
 
         <aside className="panel bb-details">
-          <div className="section-header">MARKET DEPTH</div>
+          <div className="section-header">QUOTE DETAILS</div>
           <div className="depth-container">
-            <div className="depth-header"><span>PRICE</span><span>SIZE</span></div>
-            <div className="order-book">
-              {orderBook.asks.map((ask, i) => (
-                <div key={i} className="ask-row"><span>{ask.price.toFixed(2)}</span><span>{ask.size}</span></div>
-              ))}
-              <div className="mid-price">
-                {getCurrencySymbol(livePrice?.currency)}{livePrice?.price?.toFixed(2) || '0.00'}
-              </div>
-              {orderBook.bids.map((bid, i) => (
-                <div key={i} className="bid-row"><span>{bid.price.toFixed(2)}</span><span>{bid.size}</span></div>
-              ))}
+            <div className="depth-header"><span>FIELD</span><span>VALUE</span></div>
+            <div className="order-book" style={{ padding: '8px 0', fontSize: '11px' }}>
+              <div className="ask-row"><span>PREVIOUS CLOSE</span><span>{livePrice?.previous_close?.toFixed(2) ?? '—'}</span></div>
+              <div className="bid-row"><span>CHANGE</span><span>{livePrice?.change_percent == null ? '—' : `${livePrice.change_percent >= 0 ? '+' : ''}${livePrice.change_percent.toFixed(2)}%`}</span></div>
+              <div className="ask-row"><span>MARKET STATE</span><span>{livePrice?.market_state || 'Unavailable'}</span></div>
+              <div className="bid-row"><span>DATA SOURCE</span><span>{livePrice?.source || 'Unavailable'}</span></div>
+              <div className="ask-row"><span>QUOTE TIME</span><span>{livePrice?.market_timestamp ? new Date(livePrice.market_timestamp).toLocaleString() : 'Unavailable'}</span></div>
+              <div className="bid-row"><span>RETRIEVED</span><span>{livePrice?.retrieved_at ? new Date(livePrice.retrieved_at).toLocaleTimeString() : 'Unavailable'}</span></div>
             </div>
           </div>
 
@@ -428,25 +432,26 @@ function App() {
         </aside>
 
       <footer className="bb-footer">
-        <div className="live-badge">LIVE</div>
+        <div className="live-badge">YAHOO FINANCE</div>
         <div className="ticker-wrap">
           <div className="ticker-move">
-            {[...INDICES, ...TICKERS].map((t, i) => (
-              <span key={i} className="ticker-item">
-                <span style={{ fontWeight: 800 }}>{t.replace('^', '')}</span>
-                <span className={i % 2 === 0 ? 'value-up' : 'value-down'} style={{ marginLeft: '4px' }}>
-                  {(Math.random() * 500).toFixed(2)} {(i % 2 === 0 ? '▲' : '▼')}
+            {[...ALL_WATCHED, ...ALL_WATCHED].map((ticker, index) => {
+              const quote = watchlistQuotes[ticker];
+              const change = Number.isFinite(quote?.change_percent) ? quote.change_percent : null;
+              const positive = change !== null && change >= 0;
+
+              return (
+                <span key={`ticker-${index}`} className="ticker-item">
+                  <span style={{ fontWeight: 800 }}>{ticker.replace('^', '')}</span>
+                  <span
+                    className={change === null ? '' : (positive ? 'value-up' : 'value-down')}
+                    style={{ marginLeft: '4px', color: change === null ? 'var(--text-dim)' : undefined }}
+                  >
+                    {change === null ? '—' : `${positive ? '▲' : '▼'} ${Math.abs(change).toFixed(2)}%`}
+                  </span>
                 </span>
-              </span>
-            ))}
-            {[...INDICES, ...TICKERS].map((t, i) => (
-              <span key={`dup-${i}`} className="ticker-item">
-                <span style={{ fontWeight: 800 }}>{t.replace('^', '')}</span>
-                <span className={i % 2 === 0 ? 'value-up' : 'value-down'} style={{ marginLeft: '4px' }}>
-                  {(Math.random() * 500).toFixed(2)} {(i % 2 === 0 ? '▲' : '▼')}
-                </span>
-              </span>
-            ))}
+              );
+            })}
           </div>
         </div>
         <div className="status-clock">{new Date().toISOString().substring(11, 19)} UTC</div>
