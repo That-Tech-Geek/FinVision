@@ -1,5 +1,6 @@
 [build-system]
-requires = ["maturin>=1.7,<2.0"]
+# Maturin 1.14.0 switched sdist tar headers from GNU to POSIX PAX.
+requires = ["maturin>=1.14.0,<2.0"]
 build-backend = "maturin"
 
 [project]
