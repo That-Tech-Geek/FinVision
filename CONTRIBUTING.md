@@ -51,7 +51,7 @@ python -m pytest python/tests
 1. Create a short-lived branch from `main` using `feat/`, `fix/`, or `docs/`.
 2. Keep pull requests focused and include test evidence.
 3. The `CI required` check must pass before merge.
-4. Merge to `main`; the frontend/backend hosting integration handles its configured deployment.
+4. Merge to `main` only after `CI required` passes. Vercel handles its connected frontend deployment; the OpenRun backend reload runs after CI only when backend files change and `OPENRUN_HOST` plus `OPENRUN_ADMIN_TOKEN` are configured as repository Actions secrets.
 5. For a Python package release, update all three version declarations, merge the release change, and push a matching `vX.Y.Z` tag. The release workflow validates the tag, builds and checks distributions, then publishes through PyPI Trusted Publishing.
 
 Do not create a tag for a version that is already on PyPI.
