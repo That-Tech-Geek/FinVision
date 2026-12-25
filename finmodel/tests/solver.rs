@@ -9,11 +9,7 @@ fn periods(count: usize) -> Vec<Period> {
 fn two_item_acyclic_model_solves_in_one_pass() {
     let mut builder = ModelBuilder::new(periods(2));
     let revenue = builder.input("revenue", Statement::Income, vec![100.0, 110.0]);
-    let ebitda = builder.formula(
-        "ebitda",
-        Statement::Income,
-        ref_(revenue).mul(c(0.2)),
-    );
+    let ebitda = builder.formula("ebitda", Statement::Income, ref_(revenue).mul(c(0.2)));
     let solution = builder.build().solve().expect("model should solve");
 
     assert!(solution.converged);
@@ -66,11 +62,7 @@ fn hybrid_uses_actual_then_formula() {
 #[test]
 fn division_by_zero_returns_zero_without_panicking() {
     let mut builder = ModelBuilder::new(periods(1));
-    let ratio = builder.formula(
-        "ratio",
-        Statement::Assumption,
-        c(100.0).div(c(0.0)),
-    );
+    let ratio = builder.formula("ratio", Statement::Assumption, c(100.0).div(c(0.0)));
     let solution = builder.build().solve().expect("division is guarded");
     assert_abs_diff_eq!(solution.at(ratio, 0), 0.0, epsilon = 1e-12);
 }
@@ -78,16 +70,8 @@ fn division_by_zero_returns_zero_without_panicking() {
 #[test]
 fn circular_pair_converges_with_gauss_seidel() {
     let mut builder = ModelBuilder::new(periods(1));
-    let a = builder.formula(
-        "a",
-        Statement::Assumption,
-        ref_(ItemId(1)).add(c(1.0)),
-    );
-    let b = builder.formula(
-        "b",
-        Statement::Assumption,
-        ref_(a).mul(c(0.5)).add(c(1.0)),
-    );
+    let a = builder.formula("a", Statement::Assumption, ref_(ItemId(1)).add(c(1.0)));
+    let b = builder.formula("b", Statement::Assumption, ref_(a).mul(c(0.5)).add(c(1.0)));
     let solution = builder.build().solve().expect("cycle should converge");
 
     assert!(solution.converged);
