@@ -1,16 +1,22 @@
-# React + Vite
+# FinVision
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+FinVision is a financial-market research terminal with a React/Vite frontend and a Python/FastAPI data backend. The repository is being extended with **finmodel**, a standalone Rust library for deterministic three-statement modeling and DCF valuation.
 
-Currently, two official plugins are available:
+## Repository layout
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- `src/` — existing React/Vite terminal UI.
+- `server/` and `api/` — existing FastAPI and serverless API components.
+- `finmodel/` — Rust crate under development; designed as a pure modeling engine with no dependency on the web stack.
+- `docs/FINMODEL_IMPLEMENTATION_PLAN.md` — phased delivery plan and acceptance gates.
+- `docs/FINMODEL_SOTA_CHECKLIST.md` — accounting, numerical, Rust, and release-readiness checklist.
+- `docs/FINMODEL_SPEC_REVIEW.md` — specification ambiguities and correctness issues to resolve before they become API behavior.
 
-## React Compiler
+## Direction
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+The existing FinVision terminal is preserved while the modeling engine is built and verified independently. The core crate will not depend on QuantLib, Polars, ndarray, or other quant/analytics libraries. Integration with the web application is a later, separate decision.
 
-## Expanding the ESLint configuration
+## Current status
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+The implementation plan and review checklists are established on the `feat/finmodel-rust-overhaul` branch. The Rust crate implementation is the next delivery phase; this repository does not yet claim that the engine builds or passes the specified tests.
+
+See [the implementation plan](docs/FINMODEL_IMPLEMENTATION_PLAN.md) before starting implementation.
