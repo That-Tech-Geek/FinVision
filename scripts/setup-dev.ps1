@@ -19,7 +19,7 @@ $LibraryPython = Join-Path $Root "python/.venv/Scripts/python.exe"
 
 Write-Host "[1/4] Installing FastAPI backend dependencies..."
 & $BackendPython -m pip install --upgrade pip
-& $BackendPython -m pip install -r "server/requirements.txt" pytest
+& $BackendPython -m pip install -r "requirements.txt"
 
 Write-Host "[2/4] Installing Python library build and test tools..."
 & $LibraryPython -m pip install --upgrade pip maturin pytest numpy pandas plotly
