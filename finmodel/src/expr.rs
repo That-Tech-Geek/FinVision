@@ -42,6 +42,9 @@ pub enum Expr {
 }
 
 impl Expr {
+    // These fluent names are part of the requested AST builder API; operator traits
+    // are intentionally not required for expression construction.
+    #[allow(clippy::should_implement_trait)]
     /// Add another expression to this expression.
     pub fn add(self, rhs: Expr) -> Expr {
         Expr::BinOp(BinOp::Add, Box::new(self), Box::new(rhs))
