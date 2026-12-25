@@ -1,7 +1,7 @@
 """Plotly visualizations for solved FinVision models."""
 def plot_statements(solution, items=None, title="FinVision model outputs"):
     try: import plotly.express as px
-    except ImportError as exc: raise ImportError("Install finvision-model[plot] for Plotly support") from exc
+    except ImportError as exc: raise ImportError("Install finvision[plot] for Plotly support") from exc
     frame=solution.to_pandas()
     selected=list(items) if items is not None else list(frame.columns)
     missing=set(selected)-set(frame.columns)
@@ -11,7 +11,7 @@ def plot_statements(solution, items=None, title="FinVision model outputs"):
 
 def plot_sensitivity(x_values, y_values, z_values, x_title="WACC", y_title="Terminal growth", title="DCF sensitivity"):
     try: import plotly.graph_objects as go
-    except ImportError as exc: raise ImportError("Install finvision-model[plot] for Plotly support") from exc
+    except ImportError as exc: raise ImportError("Install finvision[plot] for Plotly support") from exc
     if len(z_values) != len(y_values) or any(len(row) != len(x_values) for row in z_values):
         raise ValueError("z_values must have shape (len(y_values), len(x_values))")
     fig=go.Figure(data=go.Heatmap(x=list(x_values),y=list(y_values),z=z_values,colorbar={"title":"Value"}))
