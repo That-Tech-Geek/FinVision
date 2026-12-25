@@ -8,7 +8,7 @@ FinVision is a financial-market research terminal with a React/Vite frontend and
 - `server/` and `api/` — existing FastAPI and serverless API components.
 - `finmodel/` — Rust calculation engine for the model solver, debt schedule, and valuation.
 - `finmodel-python/` — PyO3 native bridge exposing the Rust engine to Python.
-- `python/` — `finvision-model` Python package with NumPy, pandas, and Plotly integrations.
+- `python/` — `finvision` Python distribution (import namespace `finvision_model`) with NumPy, pandas, and Plotly integrations.
 - `docs/FINMODEL_IMPLEMENTATION_PLAN.md` — phased delivery plan and acceptance gates.
 - `docs/FINMODEL_SOTA_CHECKLIST.md` — accounting, numerical, Rust, and release-readiness checklist.
 - `docs/FINMODEL_SPEC_REVIEW.md` — specification ambiguities and correctness issues to resolve before they become API behavior.
