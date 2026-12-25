@@ -22,7 +22,7 @@ The existing FinVision terminal is preserved while the modeling engine is built 
 - The Rust modelling engine and PyO3 bridge are built and tested through the repository CI workflow.
 - The Python distribution `finvision` is published on PyPI; the import namespace is `finvision_model`.
 - The FastAPI single-quote and watchlist batch endpoints use an isolated yfinance adapter at `server/market_data.py`. Quote responses include source/retrieval timestamps; the watchlist refreshes from Yahoo Finance instead of displaying synthetic prices. See [market-data API notes](docs/MARKET_DATA.md).
-- Pull requests run frontend, Rust, Python and backend checks through [FinVision CI](.github/workflows/ci.yml). The stable aggregate check is named `CI required`.
+- Pull requests run frontend, Rust, Python and backend checks through [FinVision CI](.github/workflows/ci.yml). The stable aggregate check is named `CI required`. OpenRun backend reloads run only after that gate passes and only when backend files change; they require `OPENRUN_HOST` and `OPENRUN_ADMIN_TOKEN` repository secrets.
 - PyPI publishing is separate and triggered by a matching `vX.Y.Z` tag or an explicit manual dispatch.
 
 For local setup and contribution rules, see [CONTRIBUTING.md](CONTRIBUTING.md). Python library documentation: [python/README.md](python/README.md). Python integration plan: [docs/PYTHON_LIBRARY_PLAN.md](docs/PYTHON_LIBRARY_PLAN.md). See [the Rust implementation plan](docs/FINMODEL_IMPLEMENTATION_PLAN.md) for the underlying engine.
