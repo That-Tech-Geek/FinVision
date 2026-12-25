@@ -53,6 +53,11 @@ result = dcf([10,12,14], [1,2,3], capital_cost, 0.03, 20, 10)
 print(result.enterprise_value, result.per_share)
 ```
 
+
+## Public API
+
+The top-level `finvision_model` namespace exports `Model`, `ModelBuilder`, `Period`, `Solution`, `DCFResult`, `dcf` and `wacc`. Lower-level expression builders and visualization helpers live in `finvision_model.expressions` and `finvision_model.plotting`.
+
 ## Expression helpers
 
 `const`, `ref`, `prev`, `add`, `sub`, `mul`, `div`, `maximum`, `minimum`, `negate`, and `where` create safe declarative expression trees. No Python eval or dynamically executed formulas are used.
