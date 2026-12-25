@@ -2,7 +2,7 @@
 
 ## 0.1.0 — 2026-12-25
 
-Initial public release of `finvision-model`.
+Initial public release of the FinVision Python modeling library, distributed on PyPI as `finvision`.
 
 ### Included
 

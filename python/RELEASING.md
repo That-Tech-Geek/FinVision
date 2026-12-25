@@ -1,10 +1,14 @@
-# Releasing finvision-model
+# Releasing FinVision (PyPI: `finvision`)
 
 The Python package release is built from the repository root using the Rust engine and PyO3 extension.
 
+## Package identity
+
+The PyPI distribution name in `python/pyproject.toml` and the pending Trusted Publisher project name must both be exactly `finvision`. The import namespace remains `finvision_model`.
+
 ## Version synchronization
 
-Before a release, keep these three values identical:
+Before a release, keep the distribution name set to `finvision` and keep these three version values identical:
 
 - `python/pyproject.toml` → `[project].version`
 - `finmodel-python/Cargo.toml` → `[package].version`
@@ -20,6 +24,8 @@ The release workflow fails before building if they differ.
 4. The release workflow runs the Python tests, builds Linux/macOS/Windows wheels and an sdist, validates the bundle with Twine, then publishes through PyPI Trusted Publishing in the `pypi` GitHub environment.
 
 Ordinary documentation and maintenance commits on `main` do not publish to PyPI.
+
+Install the published package with `python -m pip install "finvision[all]"`; import it with `import finvision_model`.
 
 ## Local build
 
