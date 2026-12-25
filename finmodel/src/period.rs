@@ -4,7 +4,6 @@ use chrono::NaiveDate;
 
 /// A single model period with an explicit label and historical/forecast marker.
 #[derive(Clone, Debug, PartialEq)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Period {
     /// Human-readable period label, such as FY2024.
     pub label: String,

@@ -13,11 +13,11 @@ use crate::{
 #[derive(Clone, Debug)]
 pub struct Model {
     /// Ordered model periods.
-    pub periods: Vec<Period>,
+    pub(crate) periods: Vec<Period>,
     /// Ordered model item definitions.
-    pub items: Vec<ItemDef>,
+    pub(crate) items: Vec<ItemDef>,
     /// Lookup from item name to item identifier.
-    pub by_name: HashMap<String, ItemId>,
+    pub(crate) by_name: HashMap<String, ItemId>,
 }
 
 /// Mutable builder used only before a model is built.
@@ -126,6 +126,16 @@ impl ModelBuilder {
 }
 
 impl Model {
+    /// Borrow the ordered model periods without allowing structural mutation.
+    pub fn periods(&self) -> &[Period] {
+        &self.periods
+    }
+
+    /// Borrow the ordered item definitions without allowing structural mutation.
+    pub fn items(&self) -> &[ItemDef] {
+        &self.items
+    }
+
     /// Return the identifier for a registered item name.
     pub fn item_id(&self, name: &str) -> Option<ItemId> {
         self.by_name.get(name).copied()

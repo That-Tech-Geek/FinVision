@@ -102,6 +102,12 @@ impl Solution {
         liab_equity: &[&str],
         tol: f64,
     ) -> Result<(), String> {
+        if !tol.is_finite() || tol < 0.0 {
+            return Err("tolerance must be finite and non-negative".to_owned());
+        }
+        if assets.is_empty() || liab_equity.is_empty() {
+            return Err("balance checks require at least one asset and one liability/equity line".to_owned());
+        }
         let asset_rows = self.named_rows(assets)?;
         let liability_rows = self.named_rows(liab_equity)?;
         for (period_index, period) in self.periods.iter().enumerate() {
@@ -123,6 +129,9 @@ impl Solution {
         end: &str,
         tol: f64,
     ) -> Result<(), String> {
+        if !tol.is_finite() || tol < 0.0 {
+            return Err("tolerance must be finite and non-negative".to_owned());
+        }
         let beginning = self.try_by_name(beg).map_err(|err| err.to_string())?;
         let net_cash_flow = self.try_by_name(cf_net).map_err(|err| err.to_string())?;
         let ending = self.try_by_name(end).map_err(|err| err.to_string())?;

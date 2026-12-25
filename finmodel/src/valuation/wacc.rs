@@ -19,10 +19,12 @@ pub fn try_wacc(
     tax_rate: f64,
 ) -> Result<f64, ModelError> {
     let inputs = [equity, debt, cost_equity, cost_debt, tax_rate];
+    let total_capital = equity + debt;
     if inputs.iter().any(|value| !value.is_finite())
+        || !total_capital.is_finite()
         || equity < 0.0
         || debt < 0.0
-        || equity + debt <= 0.0
+        || total_capital <= 0.0
         || cost_equity < 0.0
         || cost_debt < 0.0
         || !(0.0..=1.0).contains(&tax_rate)
@@ -31,7 +33,6 @@ pub fn try_wacc(
             "WACC requires finite non-negative capital/cost inputs, positive total capital, and a tax rate between zero and one".to_owned(),
         ));
     }
-    let total_capital = equity + debt;
     let equity_weight = equity / total_capital;
     let debt_weight = debt / total_capital;
     Ok(equity_weight * cost_equity + debt_weight * cost_debt * (1.0 - tax_rate))

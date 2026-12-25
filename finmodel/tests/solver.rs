@@ -116,3 +116,32 @@ fn forward_period_reference_is_rejected() {
         Err(ModelError::UnsupportedForwardReference { .. })
     ));
 }
+
+#[test]
+fn min_max_and_conditional_expressions_evaluate() {
+    let mut builder = ModelBuilder::new(periods(1));
+    let value = builder.formula(
+        "value",
+        Statement::Assumption,
+        c(-4.0)
+            .max(c(3.0))
+            .add(c(8.0).min(c(2.0)))
+            .add(finmodel::Expr::IfThenElse {
+                cond: Box::new(c(1.0)),
+                then: Box::new(c(5.0)),
+                otherwise: Box::new(c(9.0)),
+            }),
+    );
+    let solution = builder.build().solve().expect("expression should evaluate");
+    assert_abs_diff_eq!(solution.at(value, 0), 10.0, epsilon = 1e-12);
+}
+
+#[test]
+fn non_finite_input_is_rejected() {
+    let mut builder = ModelBuilder::new(periods(1));
+    builder.input("bad_input", Statement::Assumption, vec![f64::NAN]);
+    assert!(matches!(
+        builder.build().solve(),
+        Err(ModelError::NonFiniteValue { .. })
+    ));
+}
