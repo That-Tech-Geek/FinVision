@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, memo } from 'react';
+import { useEffect, useRef, memo } from 'react';
 import * as LightweightCharts from 'lightweight-charts';
 
 const SentimentChart = ({ data, priceData, color }) => {
@@ -89,7 +89,7 @@ const SentimentChart = ({ data, priceData, color }) => {
       if (chart) chart.remove();
       chartRef.current = null;
     };
-  }, []); // Init once
+  }, [color]); // Recreate when sentiment color changes
 
   useEffect(() => {
     if (!chartRef.current || !data || data.length === 0) return;
