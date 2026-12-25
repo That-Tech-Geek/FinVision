@@ -1,4 +1,4 @@
-{
+<escape></escape>{
   "version": 2,
   "builds": [
     {
@@ -12,10 +12,6 @@
     }
   ],
   "rewrites": [
-    {
-      "source": "/api/analyze",
-      "destination": "/api/analyze.js"
-    },
     {
       "source": "/api/v1/(.*)",
       "destination": "server/main.py"
