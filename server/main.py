@@ -158,13 +158,7 @@ async def process_ticker_logic(ticker: str):
 def health():
     return {"status": "ok", "db": db is not None, "rotator": rest_key_rotator is not None}
 
-@app.get("/api/v1/sentiment/quote/{ticker}")
-async def get_quote(ticker: str):
-    try:
-        symbol = normalize_ticker(ticker)
-    except InvalidTicker as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
-
+async def _load_cached_quote(symbol: str) -> Dict[str, Any]:
     now = time.monotonic()
     cached = QUOTE_CACHE.get(symbol)
     if cached and now - cached[0] < QUOTE_CACHE_TTL_SECONDS:
@@ -187,6 +181,48 @@ async def get_quote(ticker: str):
 
     QUOTE_CACHE[symbol] = (time.monotonic(), quote)
     return {**quote, "cached": False}
+
+
+@app.get("/api/v1/sentiment/quote/{ticker}")
+async def get_quote(ticker: str):
+    try:
+        symbol = normalize_ticker(ticker)
+    except InvalidTicker as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return await _load_cached_quote(symbol)
+
+
+@app.get("/api/v1/market/quotes")
+async def get_market_quotes(tickers: str):
+    requested = list(dict.fromkeys(
+        ticker.strip() for ticker in tickers.split(",") if ticker.strip()
+    ))
+    if not requested:
+        raise HTTPException(
+            status_code=422, detail="Provide at least one comma-separated ticker."
+        )
+    if len(requested) > 20:
+        raise HTTPException(
+            status_code=422, detail="A maximum of 20 tickers is allowed per request."
+        )
+
+    try:
+        symbols = [normalize_ticker(ticker) for ticker in requested]
+    except InvalidTicker as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    # Limit fan-out to avoid opening too many Yahoo Finance requests at once.
+    semaphore = asyncio.Semaphore(4)
+
+    async def fetch_one(symbol: str) -> Dict[str, Any]:
+        async with semaphore:
+            try:
+                return await _load_cached_quote(symbol)
+            except HTTPException as exc:
+                return {"ticker": symbol, "error": exc.detail}
+
+    results = await asyncio.gather(*(fetch_one(symbol) for symbol in symbols))
+    return {"quotes": results, "count": len(results)}
 
 def sanitize(obj):
     import math
