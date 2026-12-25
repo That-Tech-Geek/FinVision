@@ -42,7 +42,8 @@ impl ModelBuilder {
         let name = name.into();
         let id = ItemId(self.items.len());
         self.by_name.entry(name.clone()).or_insert(id);
-        self.items.push(ItemDef::new(name, statement, kind, "unspecified"));
+        self.items
+            .push(ItemDef::new(name, statement, kind, "unspecified"));
         id
     }
 
@@ -74,7 +75,14 @@ impl ModelBuilder {
         historical: Vec<Option<f64>>,
         formula: Expr,
     ) -> ItemId {
-        self.push(name, statement, ItemKind::Hybrid { historical, formula })
+        self.push(
+            name,
+            statement,
+            ItemKind::Hybrid {
+                historical,
+                formula,
+            },
+        )
     }
 
     /// Register a deliberate formula plug, such as a revolver draw.
