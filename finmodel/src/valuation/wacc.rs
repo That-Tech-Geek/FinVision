@@ -6,13 +6,7 @@ use crate::error::ModelError;
 ///
 /// This convenience function returns NaN when total capital is non-positive or any input
 /// is non-finite. Use try_wacc when invalid inputs must return a typed error.
-pub fn wacc(
-    equity: f64,
-    debt: f64,
-    cost_equity: f64,
-    cost_debt: f64,
-    tax_rate: f64,
-) -> f64 {
+pub fn wacc(equity: f64, debt: f64, cost_equity: f64, cost_debt: f64, tax_rate: f64) -> f64 {
     try_wacc(equity, debt, cost_equity, cost_debt, tax_rate).unwrap_or(f64::NAN)
 }
 

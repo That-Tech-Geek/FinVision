@@ -210,10 +210,11 @@ pub fn wire_debt(
     builder.formula(
         format!("{}_revolver_draw", schedule.name_prefix),
         Statement::Balance,
-        c(0.0)
-            .sub(ref_(ids.cash_for_sweep))
-            .max(c(0.0))
-            .min(c(facility_limit).sub(ref_(ids.opening_revolver)).max(c(0.0))),
+        c(0.0).sub(ref_(ids.cash_for_sweep)).max(c(0.0)).min(
+            c(facility_limit)
+                .sub(ref_(ids.opening_revolver))
+                .max(c(0.0)),
+        ),
     );
     builder.formula(
         format!("{}_revolver_end", schedule.name_prefix),
@@ -249,8 +250,16 @@ fn validate_schedule(schedule: &DebtSchedule, period_count: usize) -> Result<(),
             "debt schedule series must match the model period count".to_owned(),
         ));
     }
-    if schedule.opening_term_debt.first().and_then(|value| *value).is_none()
-        || schedule.opening_revolver.first().and_then(|value| *value).is_none()
+    if schedule
+        .opening_term_debt
+        .first()
+        .and_then(|value| *value)
+        .is_none()
+        || schedule
+            .opening_revolver
+            .first()
+            .and_then(|value| *value)
+            .is_none()
     {
         return Err(ModelError::InvalidAssumption(
             "first-period opening term debt and revolver balances are required".to_owned(),
@@ -268,7 +277,11 @@ fn validate_schedule(schedule: &DebtSchedule, period_count: usize) -> Result<(),
             ));
         }
     }
-    for rate in schedule.term_rate.iter().chain(schedule.revolver_rate.iter()) {
+    for rate in schedule
+        .term_rate
+        .iter()
+        .chain(schedule.revolver_rate.iter())
+    {
         if !rate.is_finite() || *rate < 0.0 {
             return Err(ModelError::InvalidAssumption(
                 "debt interest rates must be finite and non-negative".to_owned(),

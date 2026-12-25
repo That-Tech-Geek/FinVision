@@ -1,5 +1,5 @@
 use finmodel::{
-    c, grid, prev, ref_, wire_debt, DebtSchedule, DcfInput, ModelBuilder, Period, Statement,
+    c, grid, prev, ref_, wire_debt, DcfInput, DebtSchedule, ModelBuilder, Period, Statement,
 };
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -40,15 +40,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let cogs = builder.hybrid(
         "cogs",
         Statement::Income,
-        vec![
-            Some(55.0),
-            Some(60.5),
-            Some(66.0),
-            None,
-            None,
-            None,
-            None,
-        ],
+        vec![Some(55.0), Some(60.5), Some(66.0), None, None, None, None],
         ref_(revenue).mul(c(1.0).sub(ref_(gross_margin))),
     );
     let gross_profit = builder.formula(
@@ -59,15 +51,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let opex = builder.hybrid(
         "opex",
         Statement::Income,
-        vec![
-            Some(30.0),
-            Some(33.0),
-            Some(36.0),
-            None,
-            None,
-            None,
-            None,
-        ],
+        vec![Some(30.0), Some(33.0), Some(36.0), None, None, None, None],
         ref_(revenue).mul(ref_(opex_pct_rev)),
     );
     let ebitda = builder.formula(
@@ -75,11 +59,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Statement::Income,
         ref_(gross_profit).sub(ref_(opex)),
     );
-    let da = builder.formula(
-        "da",
-        Statement::Income,
-        ref_(revenue).mul(ref_(da_pct_rev)),
-    );
+    let da = builder.formula("da", Statement::Income, ref_(revenue).mul(ref_(da_pct_rev)));
     let ebit = builder.formula("ebit", Statement::Income, ref_(ebitda).sub(ref_(da)));
     let capex = builder.formula(
         "capex",
@@ -89,29 +69,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let nwc = builder.hybrid(
         "nwc",
         Statement::Balance,
-        vec![
-            Some(25.0),
-            Some(27.5),
-            Some(30.0),
-            None,
-            None,
-            None,
-            None,
-        ],
+        vec![Some(25.0), Some(27.5), Some(30.0), None, None, None, None],
         ref_(revenue).mul(ref_(nwc_pct_rev)),
     );
     let delta_nwc = builder.hybrid(
         "delta_nwc",
         Statement::CashFlow,
-        vec![
-            Some(0.0),
-            Some(2.5),
-            Some(2.5),
-            None,
-            None,
-            None,
-            None,
-        ],
+        vec![Some(0.0), Some(2.5), Some(2.5), None, None, None, None],
         ref_(nwc).sub(prev(nwc)),
     );
     let nopat = builder.formula(
@@ -132,24 +96,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         &mut builder,
         &DebtSchedule {
             name_prefix: "debt".to_owned(),
-            opening_term_debt: vec![
-                Some(40.0),
-                Some(35.0),
-                Some(30.0),
-                None,
-                None,
-                None,
-                None,
-            ],
-            opening_revolver: vec![
-                Some(0.0),
-                Some(0.0),
-                Some(0.0),
-                None,
-                None,
-                None,
-                None,
-            ],
+            opening_term_debt: vec![Some(40.0), Some(35.0), Some(30.0), None, None, None, None],
+            opening_revolver: vec![Some(0.0), Some(0.0), Some(0.0), None, None, None, None],
             term_rate: interest_rate,
             revolver_rate,
             amortization_pct: vec![0.125, 0.125, 0.125, 0.05, 0.05, 0.05, 0.05],
@@ -175,11 +123,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Statement::Income,
         ref_(ebt).mul(ref_(tax_rate)).max(c(0.0)),
     );
-    let net_income = builder.formula(
-        "net_income",
-        Statement::Income,
-        ref_(ebt).sub(ref_(tax)),
-    );
+    let net_income = builder.formula("net_income", Statement::Income, ref_(ebt).sub(ref_(tax)));
     let net_new_debt = builder.formula(
         "net_new_debt",
         Statement::CashFlow,
@@ -230,21 +174,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Statement::Balance,
         ref_(retained_begin).add(ref_(net_income)),
     );
-    let debt_balance = builder.formula(
-        "debt_balance",
-        Statement::Balance,
-        ref_(debt.term_debt_end),
-    );
-    let revolver = builder.formula(
-        "revolver",
-        Statement::Balance,
-        ref_(debt.revolver_end),
-    );
-    let share_capital = builder.input(
-        "share_capital",
-        Statement::Balance,
-        vec![25.0; 7],
-    );
+    let debt_balance =
+        builder.formula("debt_balance", Statement::Balance, ref_(debt.term_debt_end));
+    let revolver = builder.formula("revolver", Statement::Balance, ref_(debt.revolver_end));
+    let share_capital = builder.input("share_capital", Statement::Balance, vec![25.0; 7]);
 
     let model = builder.build();
     let solution = model.solve()?;
@@ -275,17 +208,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .zip(solution.by_name("capex"))
         .zip(solution.by_name("delta_nwc"))
         .skip(3)
-        .map(|(((nopat_value, da_value), capex_value), delta_nwc_value)| {
-            nopat_value + da_value - capex_value - delta_nwc_value
-        })
+        .map(
+            |(((nopat_value, da_value), capex_value), delta_nwc_value)| {
+                nopat_value + da_value - capex_value - delta_nwc_value
+            },
+        )
         .collect::<Vec<f64>>();
     let dcf_input = DcfInput {
         fcff,
         discount_years: vec![1.0, 2.0, 3.0, 4.0],
         wacc: 0.09,
         terminal_growth: 0.025,
-        net_debt: solution.at(debt_balance, 2) + solution.at(revolver, 2)
-            - solution.at(cash, 2),
+        net_debt: solution.at(debt_balance, 2) + solution.at(revolver, 2) - solution.at(cash, 2),
         shares_outstanding: 10.0,
     };
     let dcf = dcf_input.run()?;

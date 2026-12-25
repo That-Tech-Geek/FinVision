@@ -150,18 +150,10 @@ fn three_statement_model_reconciles_and_forecast_revenue_grows() {
         Statement::Balance,
         ref_(retained_begin).add(ref_(net_income)),
     );
-    let debt_balance = builder.formula(
-        "debt_balance",
-        Statement::Balance,
-        ref_(debt.term_debt_end),
-    );
-    let revolver = builder.formula(
-        "revolver",
-        Statement::Balance,
-        ref_(debt.revolver_end),
-    );
-    let share_capital =
-        builder.input("share_capital", Statement::Balance, vec![25.0; 3]);
+    let debt_balance =
+        builder.formula("debt_balance", Statement::Balance, ref_(debt.term_debt_end));
+    let revolver = builder.formula("revolver", Statement::Balance, ref_(debt.revolver_end));
+    let share_capital = builder.input("share_capital", Statement::Balance, vec![25.0; 3]);
 
     let solution = builder.build().solve().expect("model should solve");
     assert_abs_diff_eq!(solution.at(revenue, 0), 100.0, epsilon = 1e-12);
