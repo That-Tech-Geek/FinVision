@@ -107,6 +107,14 @@ impl ModelBuilder {
         self.by_name.get(name).copied()
     }
 
+    pub(crate) fn next_item_index(&self) -> usize {
+        self.items.len()
+    }
+
+    pub(crate) fn period_count(&self) -> usize {
+        self.periods.len()
+    }
+
     /// Build an immutable model. Structural validation occurs when solving.
     pub fn build(self) -> Model {
         Model {
