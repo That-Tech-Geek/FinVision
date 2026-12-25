@@ -9,7 +9,7 @@ const python = process.platform === "win32"
   : path.join(root, "server", ".venv", "bin", "python");
 
 if (!existsSync(python)) {
-  console.error("Backend virtualenv not found. Run scripts/setup-dev.ps1 first.");
+  console.error("Backend virtualenv not found. Run scripts/setup-dev.ps1 first (Windows) or create server/.venv and install requirements.txt.");
   process.exit(1);
 }
 
