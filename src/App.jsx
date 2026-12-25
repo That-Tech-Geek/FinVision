@@ -173,7 +173,7 @@ function App() {
     
     pollQuote();
     pollFallback();
-    const quoteInterval = setInterval(pollQuote, 10000);
+    const quoteInterval = setInterval(pollQuote, 30000);
     const fallbackInterval = setInterval(pollFallback, 5000);
 
     return () => {
