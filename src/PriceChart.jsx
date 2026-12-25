@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, memo } from 'react';
+import { useEffect, useRef, memo } from 'react';
 import * as LightweightCharts from 'lightweight-charts';
 
 const PriceChart = ({ data, ticker }) => {
