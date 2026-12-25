@@ -134,7 +134,7 @@ jobs:
           target: ${{ matrix.target }}
           manylinux: ${{ matrix.manylinux }}
           working-directory: python
-          args: --release --out dist --compatibility pypi
+          args: --release --out dist --compatibility pypi --interpreter python3.10
       - name: Upload wheel
         uses: actions/upload-artifact@v4
         with:
@@ -211,7 +211,7 @@ jobs:
   publish:
     name: Publish to PyPI
     needs: validate-distributions
-    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main') || (github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'release:'))
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main') || (github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'release: finvision-model v'))
     runs-on: ubuntu-latest
     environment:
       name: pypi
