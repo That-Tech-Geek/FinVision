@@ -114,3 +114,42 @@ jobs:
           test "$RUST_RESULT" = "success"
           test "$PYTHON_RESULT" = "success"
           test "$BACKEND_RESULT" = "success"
+
+  deploy-backend:
+    name: Deploy FastAPI backend after CI
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [ci-required]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Detect backend changes
+        id: changed
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          if git diff --name-only "$BEFORE_SHA" "$GITHUB_SHA" | grep -Eq '^(server/|requirements\.txt$|vercel\.json$)'; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Trigger OpenRun backend reload
+        if: steps.changed.outputs.changed == 'true'
+        env:
+          OPENRUN_ADMIN_TOKEN: ${{ secrets.OPENRUN_ADMIN_TOKEN }}
+          OPENRUN_HOST: ${{ secrets.OPENRUN_HOST }}
+        run: |
+          if [[ -z "$OPENRUN_ADMIN_TOKEN" || -z "$OPENRUN_HOST" ]]; then
+            echo "::notice::Backend tests passed, but OpenRun reload was skipped because OPENRUN_HOST or OPENRUN_ADMIN_TOKEN is not configured."
+            exit 0
+          fi
+
+          curl --fail --silent --show-error \
+            --retry 3 --retry-all-errors --max-time 20 \
+            -X POST \
+            -H "X-Auth-Token: $OPENRUN_ADMIN_TOKEN" \
+            "$OPENRUN_HOST/api/v1/apps/finvision-backend/reload"
