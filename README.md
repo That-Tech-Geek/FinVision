@@ -19,6 +19,12 @@ The existing FinVision terminal is preserved while the modeling engine is built 
 
 ## Current status
 
-The `feat/finmodel-rust-overhaul` branch now contains the initial Rust AST/model/solver, debt schedule, DCF/WACC/sensitivity modules, a seven-year example, regression tests, and a dedicated Rust CI workflow. The stable Rust CI gates passed on code commit `80f4c600` (format, tests, Clippy, docs, and example). The branch remains in draft review and the crate is not being represented as production-ready.
+- The Rust modelling engine and PyO3 bridge are built and tested through the repository CI workflow.
+- The Python distribution `finvision` is published on PyPI; the import namespace is `finvision_model`.
+- The FastAPI quote endpoint is backed by an isolated yfinance adapter at `server/market_data.py`. Quote responses include source and retrieval timestamps and are briefly cached.
+- Pull requests run frontend, Rust, Python and backend checks through [FinVision CI](.github/workflows/ci.yml). The stable aggregate check is named `CI required`.
+- PyPI publishing is separate and triggered by a matching `vX.Y.Z` tag or an explicit manual dispatch.
 
-Python library documentation: [python/README.md](python/README.md). Python integration plan: [docs/PYTHON_LIBRARY_PLAN.md](docs/PYTHON_LIBRARY_PLAN.md). See [the Rust implementation plan](docs/FINMODEL_IMPLEMENTATION_PLAN.md) for the underlying engine.
+For local setup and contribution rules, see [CONTRIBUTING.md](CONTRIBUTING.md). Python library documentation: [python/README.md](python/README.md). Python integration plan: [docs/PYTHON_LIBRARY_PLAN.md](docs/PYTHON_LIBRARY_PLAN.md). See [the Rust implementation plan](docs/FINMODEL_IMPLEMENTATION_PLAN.md) for the underlying engine.
+
+Market-data note: yfinance accesses Yahoo Finance's publicly available interfaces. It is not a licensed real-time data feed; review the provider's terms before commercial use or redistribution.
