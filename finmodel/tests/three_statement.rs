@@ -118,33 +118,36 @@ fn three_statement_model_reconciles_and_forecast_revenue_grows() {
             .sub(ref_(capex))
             .add(ref_(net_new_debt)),
     );
+    let cash_id = finmodel::ItemId(builder.next_item_id().0 + 1);
     let cash_begin = builder.hybrid(
         "cash_begin",
         Statement::Balance,
         vec![Some(20.0), None, None],
-        prev(finmodel::ItemId(42)),
+        prev(cash_id),
     );
     let _cash = builder.formula(
         "cash",
         Statement::Balance,
         ref_(cash_begin).add(ref_(net_cash_flow)),
     );
+    let ppe_id = finmodel::ItemId(builder.next_item_id().0 + 1);
     let ppe_begin = builder.hybrid(
         "ppe_begin",
         Statement::Balance,
         vec![Some(100.0), None, None],
-        prev(finmodel::ItemId(44)),
+        prev(ppe_id),
     );
     let _ppe = builder.formula(
         "ppe_net",
         Statement::Balance,
         ref_(ppe_begin).add(ref_(capex)).sub(ref_(da)),
     );
+    let retained_earnings_id = finmodel::ItemId(builder.next_item_id().0 + 1);
     let retained_begin = builder.hybrid(
         "retained_begin",
         Statement::Balance,
         vec![Some(80.0), None, None],
-        prev(finmodel::ItemId(46)),
+        prev(retained_earnings_id),
     );
     let retained = builder.formula(
         "retained_earnings",

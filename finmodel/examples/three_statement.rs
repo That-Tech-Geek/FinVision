@@ -36,7 +36,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             None,
             None,
         ],
-        prev(finmodel::ItemId(7)).mul(c(1.0).add(ref_(revenue_growth))),
+        prev(revenue_id).mul(c(1.0).add(ref_(revenue_growth))),
     );
     let cogs = builder.hybrid(
         "cogs",
