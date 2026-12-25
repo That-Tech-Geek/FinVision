@@ -122,9 +122,7 @@ def _news_fields(item: dict[str, Any]) -> tuple[str, str, str, float] | None:
     return str(title), str(publisher), str(link), _to_timestamp(published)
 
 
-async def _fetch_news(ticker: str) -> list[dict[str, Any]]:
-    symbol = normalize_ticker(ticker)
-    stock = yf.Ticker(symbol)
+async def _fetch_news(stock: Any) -> list[dict[str, Any]]:
     raw_news = await asyncio.wait_for(
         asyncio.to_thread(lambda: stock.news),
         timeout=15.0,
@@ -274,7 +272,11 @@ async def get_details(
         if history is not None and not history.empty:
             for index, row in history.iterrows():
                 close = float(row["Close"])
-                volume = int(row["Volume"]) if not math.isnan(float(row["Volume"])) else 0
+                try:
+                    raw_volume = float(row.get("Volume", 0) or 0)
+                    volume = int(raw_volume) if math.isfinite(raw_volume) else 0
+                except (TypeError, ValueError, OverflowError):
+                    volume = 0
                 history_rows.append({
                     "time": index.strftime("%Y-%m-%d"),
                     "value": round(close, 6),
@@ -335,7 +337,7 @@ async def get_news(ticker: str) -> dict[str, Any]:
     try:
         symbol = normalize_ticker(ticker)
         stock = yf.Ticker(symbol)
-        news = await _fetch_news(symbol)
+        news = await _fetch_news(stock)
 
         if not news:
             return {
