@@ -1,0 +1,38 @@
+name: FinVision Python CI
+
+on:
+  push:
+    branches: [main, feat/finmodel-rust-overhaul, feat/python-finmodel-library]
+    paths:
+      - "finmodel/**"
+      - "finmodel-python/**"
+      - "python/**"
+      - ".github/workflows/python-finmodel.yml"
+  pull_request:
+    paths:
+      - "finmodel/**"
+      - "finmodel-python/**"
+      - "python/**"
+      - ".github/workflows/python-finmodel.yml"
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Create virtual environment
+        run: |
+          python -m venv python/.venv
+          echo "$GITHUB_WORKSPACE/python/.venv/bin" >> "$GITHUB_PATH"
+      - name: Install build and test dependencies
+        run: python -m pip install --upgrade pip maturin pytest numpy pandas plotly
+      - name: Build native extension
+        working-directory: python
+        run: maturin develop --release --extras all
+      - name: Run Python tests
+        working-directory: python
+        run: python -m pytest -q

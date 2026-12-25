@@ -6,7 +6,9 @@ FinVision is a financial-market research terminal with a React/Vite frontend and
 
 - `src/` — existing React/Vite terminal UI.
 - `server/` and `api/` — existing FastAPI and serverless API components.
-- `finmodel/` — Rust crate under development; designed as a pure modeling engine with no dependency on the web stack.
+- `finmodel/` — Rust calculation engine for the model solver, debt schedule, and valuation.
+- `finmodel-python/` — PyO3 native bridge exposing the Rust engine to Python.
+- `python/` — `finvision-model` Python package with NumPy, pandas, and Plotly integrations.
 - `docs/FINMODEL_IMPLEMENTATION_PLAN.md` — phased delivery plan and acceptance gates.
 - `docs/FINMODEL_SOTA_CHECKLIST.md` — accounting, numerical, Rust, and release-readiness checklist.
 - `docs/FINMODEL_SPEC_REVIEW.md` — specification ambiguities and correctness issues to resolve before they become API behavior.
@@ -19,4 +21,4 @@ The existing FinVision terminal is preserved while the modeling engine is built 
 
 The `feat/finmodel-rust-overhaul` branch now contains the initial Rust AST/model/solver, debt schedule, DCF/WACC/sensitivity modules, a seven-year example, regression tests, and a dedicated Rust CI workflow. The stable Rust CI gates passed on code commit `80f4c600` (format, tests, Clippy, docs, and example). The branch remains in draft review and the crate is not being represented as production-ready.
 
-See [the implementation plan](docs/FINMODEL_IMPLEMENTATION_PLAN.md) before starting implementation.
+Python library documentation: [python/README.md](python/README.md). Python integration plan: [docs/PYTHON_LIBRARY_PLAN.md](docs/PYTHON_LIBRARY_PLAN.md). See [the Rust implementation plan](docs/FINMODEL_IMPLEMENTATION_PLAN.md) for the underlying engine.
