@@ -25,11 +25,11 @@ class Solution:
         except KeyError as exc: raise KeyError(f"unknown model item: {name}") from exc
     def to_pandas(self):
         try: import pandas as pd
-        except ImportError as exc: raise ImportError("Install finvision-model[data] for pandas support") from exc
+        except ImportError as exc: raise ImportError("Install finvision[data] for pandas support") from exc
         return pd.DataFrame(self.values, index=self.periods).rename_axis("period")
     def to_numpy(self, names: list[str] | None = None):
         try: import numpy as np
-        except ImportError as exc: raise ImportError("Install finvision-model[data] for NumPy support") from exc
+        except ImportError as exc: raise ImportError("Install finvision[data] for NumPy support") from exc
         selected = names or list(self.values)
         return np.asarray([self.series(name) for name in selected], dtype=float).T
     def to_dict(self): return {"periods": list(self.periods), "values": {k:list(v) for k,v in self.values.items()}, "iterations":self.iterations, "converged":self.converged}
