@@ -2,7 +2,7 @@
 def growth(series):
     import pandas as pd
     values = series if isinstance(series, pd.Series) else pd.Series(series)
-    return values.pct_change()
+    return values.pct_change(fill_method=None)
 
 def cagr(beginning: float, ending: float, years: float) -> float:
     if years <= 0 or beginning <= 0 or ending < 0: raise ValueError("CAGR requires positive beginning value, non-negative ending value, and positive years")
