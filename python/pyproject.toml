@@ -3,7 +3,7 @@ requires = ["maturin>=1.7,<2.0"]
 build-backend = "maturin"
 
 [project]
-name = "finvision-model"
+name = "finvision"
 version = "0.1.0"
 description = "Python financial modeling library backed by FinVision's Rust engine"
 readme = "README.md"
