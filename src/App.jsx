@@ -52,7 +52,7 @@ function App() {
             nextQuotes[quote.ticker] = quote;
           }
         });
-        setWatchlistQuotes((current) => ({ ...current, ...nextQuotes }));
+        setWatchlistQuotes(nextQuotes);
       } catch (err) {
         console.error("Watchlist quote fetch failed:", err);
       }
@@ -432,7 +432,7 @@ function App() {
         </aside>
 
       <footer className="bb-footer">
-        <div className="live-badge">LIVE</div>
+        <div className="live-badge">YAHOO FINANCE</div>
         <div className="ticker-wrap">
           <div className="ticker-move">
             {[...ALL_WATCHED, ...ALL_WATCHED].map((ticker, index) => {
