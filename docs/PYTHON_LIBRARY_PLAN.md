@@ -16,7 +16,7 @@
 - Optional pandas DataFrame and NumPy array exports.
 - Plotly statement time-series and sensitivity heatmap functions.
 - Optional dependency groups: data, plot, all, dev.
-- Python tests and dedicated GitHub Actions workflow.
+- Python tests and unified repository CI workflow.
 
 ## Delivery phases and acceptance gates
 
@@ -48,7 +48,7 @@
 - [ ] Scenario manager, assumption sets and model comparison.
 
 ### Phase 5 — Release hardening
-- [x] Python CI workflow.
+- [x] Python library tests in the unified repository CI workflow.
 - [ ] Linux/macOS/Windows wheel builds and Python 3.10–3.13 matrix.
 - [ ] Ruff, mypy, coverage and security scanning.
 - [ ] Versioned API guarantees, changelog and release process.
