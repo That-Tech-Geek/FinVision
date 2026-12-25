@@ -66,6 +66,15 @@ def test_quote_falls_back_to_daily_history_when_info_is_incomplete():
     assert ticker.history_calls == 1
 
 
+def test_bare_crypto_aliases_map_to_yahoo_usd_pairs():
+    from market_data import normalize_ticker
+
+    assert normalize_ticker("BTC") == "BTC-USD"
+    assert normalize_ticker("eth") == "ETH-USD"
+    assert normalize_ticker("SOL") == "SOL-USD"
+    assert normalize_ticker("DOGE") == "DOGE-USD"
+
+
 def test_quote_rejects_invalid_ticker_before_calling_provider():
     def should_not_run(_symbol):
         raise AssertionError("Provider must not be called for an invalid symbol")
