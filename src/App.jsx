@@ -1,13 +1,6 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import ErrorBoundary from './ErrorBoundary';
-import { db, auth, googleProvider } from './firebase';
-import { onAuthStateChanged, signInWithPopup, signOut, signInAnonymously } from 'firebase/auth';
-import { collection, query, where, onSnapshot, orderBy, limit } from 'firebase/firestore';
-import { 
-  Activity, Search, Settings, User, Bell, ChevronDown, 
-  TrendingUp, TrendingDown, RefreshCw, LogOut, Info, Clock, Landmark
-} from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { Activity, User, RefreshCw } from 'lucide-react';
 import SentimentChart from './SentimentChart';
 import PriceChart from './PriceChart';
 
@@ -19,13 +12,10 @@ function App() {
   const [selectedTicker, setSelectedTicker] = useState("AAPL");
   const [command, setCommand] = useState("");
   const [latestData, setLatestData] = useState(null);
-  const [historicalData, setHistoricalData] = useState([]);
   const [newsFeed, setNewsFeed] = useState([]);
   const [sentimentSeries, setSentimentSeries] = useState([]);
   const [marketData, setMarketData] = useState(null);
   const [loading, setLoading] = useState(false);
-  const [marketLoading, setMarketLoading] = useState(false);
-  const [error, setError] = useState(null);
   const [activeTab, setActiveTab] = useState('market');
   const [livePrice, setLivePrice] = useState(null);
   const [watchlistQuotes, setWatchlistQuotes] = useState({});
@@ -79,9 +69,7 @@ function App() {
 
   useEffect(() => {
     const fetchMarketData = async () => {
-      setMarketLoading(true);
       setMarketData(null); // Clear stale data
-      setHistoricalData([]); // Clear stale chart
       try {
         const API_URL = import.meta.env.VITE_API_URL || '';
         let url = `${API_URL}/api/v1/sentiment/ticker/${selectedTicker}`;
@@ -94,14 +82,9 @@ function App() {
         if (res.ok) {
           const data = await res.json();
           setMarketData(data);
-          if (data.history) {
-            setHistoricalData(data.history);
-          }
         }
       } catch (err) {
         console.error("Market fetch failed:", err);
-      } finally {
-        setMarketLoading(false);
       }
     };
     fetchMarketData();
@@ -148,12 +131,6 @@ function App() {
           if (res.ok) {
             const data = await res.json();
             if (data && data.latest) setLatestData(data.latest);
-            if (data && Array.isArray(data.historical)) {
-                setHistoricalData(data.historical.map(d => ({
-                    ...d,
-                    timestamp: d.timestamp ? (typeof d.timestamp === 'string' ? new Date(d.timestamp).getTime() / 1000 : d.timestamp) : Date.now()/1000
-                })));
-            }
           }
         } catch (err) {
           console.error("Fallback poll failed:", err);
@@ -201,7 +178,7 @@ function App() {
       const API_URL = import.meta.env.VITE_API_URL || '';
       await fetch(`${API_URL}/api/v1/sentiment/process/${selectedTicker}`, { method: 'POST' });
     } catch (err) {
-      setError("Update failed.");
+      console.error("Market intelligence update failed:", err);
     } finally {
       setTimeout(() => setLoading(false), 2000);
     }
@@ -458,22 +435,23 @@ function App() {
         <div className="live-badge">LIVE</div>
         <div className="ticker-wrap">
           <div className="ticker-move">
-            {[...INDICES, ...TICKERS].map((t, i) => (
-              <span key={i} className="ticker-item">
-                <span style={{ fontWeight: 800 }}>{t.replace('^', '')}</span>
-                <span className={i % 2 === 0 ? 'value-up' : 'value-down'} style={{ marginLeft: '4px' }}>
-                  {(Math.random() * 500).toFixed(2)} {(i % 2 === 0 ? '▲' : '▼')}
+            {[...ALL_WATCHED, ...ALL_WATCHED].map((ticker, index) => {
+              const quote = watchlistQuotes[ticker];
+              const change = Number.isFinite(quote?.change_percent) ? quote.change_percent : null;
+              const positive = change !== null && change >= 0;
+
+              return (
+                <span key={`ticker-${index}`} className="ticker-item">
+                  <span style={{ fontWeight: 800 }}>{ticker.replace('^', '')}</span>
+                  <span
+                    className={change === null ? '' : (positive ? 'value-up' : 'value-down')}
+                    style={{ marginLeft: '4px', color: change === null ? 'var(--text-dim)' : undefined }}
+                  >
+                    {change === null ? '—' : `${positive ? '▲' : '▼'} ${Math.abs(change).toFixed(2)}%`}
+                  </span>
                 </span>
-              </span>
-            ))}
-            {[...INDICES, ...TICKERS].map((t, i) => (
-              <span key={`dup-${i}`} className="ticker-item">
-                <span style={{ fontWeight: 800 }}>{t.replace('^', '')}</span>
-                <span className={i % 2 === 0 ? 'value-up' : 'value-down'} style={{ marginLeft: '4px' }}>
-                  {(Math.random() * 500).toFixed(2)} {(i % 2 === 0 ? '▲' : '▼')}
-                </span>
-              </span>
-            ))}
+              );
+            })}
           </div>
         </div>
         <div className="status-clock">{new Date().toISOString().substring(11, 19)} UTC</div>
