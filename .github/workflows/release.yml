@@ -24,7 +24,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: finvision-python-release-${{ github.ref }}
+  group: "finvision-python-release-${{ github.ref }}${{ github.event.head_commit.message == 'release: recovery finvision-model v0.1.0' && '-recovery' || '' }}"
   cancel-in-progress: false
 
 jobs:
@@ -72,6 +72,7 @@ jobs:
           PY
 
   test:
+    if: "${{ github.event.head_commit.message != 'release: recovery finvision-model v0.1.0' }}"
     name: Test Python API (Python ${{ matrix.python-version }})
     needs: validate-version
     runs-on: ubuntu-latest
@@ -100,6 +101,7 @@ jobs:
         run: python -m pytest -q
 
   build-wheels:
+    if: "${{ github.event.head_commit.message != 'release: recovery finvision-model v0.1.0' }}"
     name: Build ${{ matrix.target }}
     needs: [validate-version, test]
     runs-on: ${{ matrix.os }}
@@ -144,6 +146,7 @@ jobs:
           retention-days: 14
 
   build-sdist:
+    if: "${{ github.event.head_commit.message != 'release: recovery finvision-model v0.1.0' }}"
     name: Build source distribution
     needs: [validate-version, test]
     runs-on: ubuntu-latest
@@ -168,6 +171,7 @@ jobs:
           retention-days: 14
 
   validate-distributions:
+    if: "${{ github.event.head_commit.message != 'release: recovery finvision-model v0.1.0' }}"
     name: Validate release distributions
     needs: [build-wheels, build-sdist]
     runs-on: ubuntu-latest
@@ -227,6 +231,95 @@ jobs:
     name: Publish to PyPI
     needs: validate-distributions
     if: "startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main') || (github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'release: finvision-model v'))"
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/finvision-model/
+    permissions:
+      id-token: write
+    steps:
+      - name: Download validated release bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: finvision-model-distributions
+          path: dist
+      - name: Publish to PyPI using Trusted Publishing
+        uses: pypa/gh-action-pypi-publish@release/v1
+
+  cancel-stalled-release:
+    name: Cancel stalled duplicate release
+    needs: validate-version
+    if: "${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'release: recovery finvision-model v0.1.0' }}"
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Cancel the queued duplicate matrix run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST "repos/${GITHUB_REPOSITORY}/actions/runs/51805042795/cancel"
+
+  recover-release-artifacts:
+    name: Reuse the already-built release artifacts
+    needs: cancel-stalled-release
+    if: "${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'release: recovery finvision-model v0.1.0' }}"
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Download the validated platform build outputs from the first release run
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: 51804343005
+          pattern: distribution-*
+          path: dist
+          merge-multiple: true
+      - name: Validate release distributions
+        run: |
+          python -m pip install --upgrade twine
+          python -m twine check dist/*
+          python - <<'PY'
+          from pathlib import Path
+
+          files = list(Path("dist").iterdir())
+          wheels = [p for p in files if p.suffix == ".whl"]
+          sdists = [p for p in files if p.name.endswith(".tar.gz")]
+          required_platforms = [
+              "manylinux_2_28_x86_64",
+              "manylinux_2_28_aarch64",
+              "win_amd64",
+              "macosx_10_12_x86_64",
+              "macosx_11_0_arm64",
+          ]
+          cpython_wheels = [p for p in wheels if "-cp310-abi3-" in p.name]
+          missing = [
+              platform for platform in required_platforms
+              if not any(platform in p.name for p in cpython_wheels)
+          ]
+          if missing or len(sdists) != 1:
+              raise SystemExit(
+                  f"Missing CPython ABI3 platforms: {missing}; found {len(cpython_wheels)} CPython ABI3 wheels, {len(wheels)} total wheels, {len(sdists)} sdists"
+              )
+          print("Validated recovery artifacts:")
+          for path in sorted(files):
+              print(f"  {path.name}")
+          PY
+      - name: Upload validated release bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: finvision-model-distributions
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 30
+
+  publish-recovery:
+    name: Publish recovered release to PyPI
+    needs: recover-release-artifacts
+    if: "${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'release: recovery finvision-model v0.1.0' }}"
     runs-on: ubuntu-latest
     environment:
       name: pypi
