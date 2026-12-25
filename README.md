@@ -1,30 +1,41 @@
 # FinVision
 
-FinVision is a financial-market research terminal with a React/Vite frontend and a Python/FastAPI data backend. The repository is being extended with **finmodel**, a standalone Rust library for deterministic three-statement modeling and DCF valuation.
+FinVision is a financial-market research terminal and a standalone financial-modelling library.
 
-## Repository layout
+## Stack
 
-- `src/` — existing React/Vite terminal UI.
-- `server/` and `api/` — existing FastAPI and serverless API components.
-- `finmodel/` — Rust calculation engine for the model solver, debt schedule, and valuation.
-- `finmodel-python/` — PyO3 native bridge exposing the Rust engine to Python.
-- `python/` — `finvision` Python distribution (import namespace `finvision_model`) with NumPy, pandas, and Plotly integrations.
-- `docs/FINMODEL_IMPLEMENTATION_PLAN.md` — phased delivery plan and acceptance gates.
-- `docs/FINMODEL_SOTA_CHECKLIST.md` — accounting, numerical, Rust, and release-readiness checklist.
-- `docs/FINMODEL_SPEC_REVIEW.md` — specification ambiguities and correctness issues to resolve before they become API behavior.
+- **Application:** React + Vite frontend and one FastAPI API, deployed together on Vercel.
+- **Market data:** yfinance through the isolated adapter in `server/market_data.py`.
+- **Headline sentiment:** local VADER scoring in `server/sentiment.py`.
+- **Modelling:** Rust engine in `finmodel/`, PyO3 bridge in `finmodel-python/`, and the published Python package `finvision` in `python/`.
+- **Automation:** one unified GitHub Actions CI workflow, one PyPI tag-release workflow, and a dependency-free documentation crawler.
 
-## Direction
+## Repository map
 
-The existing FinVision terminal is preserved while the modeling engine is built and verified independently. The core crate will not depend on QuantLib, Polars, ndarray, or other quant/analytics libraries. Integration with the web application is a later, separate decision.
+- `src/` — React/Vite terminal and charts.
+- `server/main.py` — FastAPI routes for quotes, company data, news and sentiment.
+- `server/market_data.py` — normalized yfinance quote adapter and provider boundary.
+- `server/sentiment.py` — lightweight VADER headline scoring.
+- `finmodel/` — Rust calculation engine for three-statement models, debt schedules, DCF, WACC and sensitivity.
+- `finmodel-python/` and `python/` — PyO3 bridge and Python package.
+- `docs/ARCHITECTURE.md` — runtime, data flow and failure boundaries.
+- `docs/API.md` — HTTP API contract.
+- `scripts/docs_crawler.py` — checks source-to-doc coverage and local Markdown links.
 
-## Current status
+## Local development
 
-- The Rust modelling engine and PyO3 bridge are built and tested through the repository CI workflow.
-- The Python distribution `finvision` is published on PyPI; the import namespace is `finvision_model`.
-- The FastAPI single-quote and watchlist batch endpoints use an isolated yfinance adapter at `server/market_data.py`. Quote responses include source/retrieval timestamps; the watchlist refreshes from Yahoo Finance instead of displaying synthetic prices. See [market-data API notes](docs/MARKET_DATA.md).
-- Pull requests run frontend, Rust, Python and backend checks through [FinVision CI](.github/workflows/ci.yml). The stable aggregate check is named `CI required`. OpenRun backend reloads run only after that gate passes and only when backend files change; they require `OPENRUN_HOST` and `OPENRUN_ADMIN_TOKEN` repository secrets.
-- PyPI publishing is separate and triggered by a matching `vX.Y.Z` tag or an explicit manual dispatch.
+On Windows, run `./scripts/setup-dev.ps1` once, then `npm run dev`. The frontend runs on port 8081 and Vite proxies API requests to FastAPI on port 8086.
 
-For local setup and contribution rules, see [CONTRIBUTING.md](CONTRIBUTING.md). Python library documentation: [python/README.md](python/README.md). Python integration plan: [docs/PYTHON_LIBRARY_PLAN.md](docs/PYTHON_LIBRARY_PLAN.md). See [the Rust implementation plan](docs/FINMODEL_IMPLEMENTATION_PLAN.md) for the underlying engine.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for local checks and release conventions.
 
-Market-data note: yfinance accesses Yahoo Finance's publicly available interfaces. It is not a licensed real-time data feed; review the provider's terms before commercial use or redistribution.
+## Quality and releases
+
+Pull requests run frontend lint/build, Rust format/tests/Clippy/docs, Python library tests across supported Python versions, backend tests and the documentation crawler through [FinVision CI](.github/workflows/ci.yml). The aggregate status check is named `CI required`.
+
+The Python package release pipeline is separate and triggered by a matching `vX.Y.Z` tag or an explicit manual dispatch. The current PyPI package is [finvision](https://pypi.org/project/finvision/), imported as `finvision_model`.
+
+## Data limitations
+
+yfinance data is not guaranteed real-time or exchange-direct, and its terms must be reviewed before commercial use or redistribution. Sentiment is a lightweight general-purpose headline signal, not a finance-trained model. Application quote and sentiment caches are process-local and ephemeral.
+
+See [market-data documentation](docs/MARKET_DATA.md) and [architecture notes](docs/ARCHITECTURE.md).
