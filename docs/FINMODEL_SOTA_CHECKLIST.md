@@ -32,7 +32,8 @@ This checklist is deliberately stricter than “it compiles.” It combines the 
 - [ ] Cash sweep is capped at debt remaining after mandatory amortization.
 - [ ] Mandatory amortization cannot exceed outstanding principal.
 - [ ] Revolver draws occur only under the defined shortfall condition.
-- [ ] Revolver repayments, facility limits, minimum cash, and residual cash treatment have explicit semantics.
+- [ ] Revolver repayments, facility limits, and residual cash treatment have explicit semantics.
+- [ ] Configurable minimum-cash reserves and a typed facility-exhaustion / liquidity-shortfall diagnostic are implemented (not yet in v1).
 - [ ] Non-convergence fails loudly with a useful error.
 
 ## B. Valuation integrity
@@ -95,7 +96,14 @@ This checklist is deliberately stricter than “it compiles.” It combines the 
 - [ ] Sensitivity monotonicity in both dimensions.
 - [ ] Example executable in CI.
 
-## F. CI and release gate
+## F. Security and supply-chain readiness
+
+- [ ] Third-party GitHub Actions are pinned to immutable commit SHAs and their version comments are reviewed.
+- [ ] Dependency vulnerabilities are checked with cargo audit or an equivalent RustSec workflow.
+- [ ] Dependency policy and allowed licenses are reviewed before publishing.
+- [ ] Release artifacts are reproducible from a clean checkout and the committed lockfile policy is documented.
+
+## G. CI and release gate
 
 - [ ] Stable toolchain CI on pull requests and pushes.
 - [ ] `cargo fmt --all -- --check`.

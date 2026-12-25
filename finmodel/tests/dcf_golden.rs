@@ -57,6 +57,6 @@ fn sensitivity_is_monotonic_in_wacc_and_terminal_growth() {
 
 #[test]
 fn wacc_helper_calculates_and_validates() {
-    assert_relative_eq!(wacc(60.0, 40.0, 0.12, 0.08, 0.25), 0.09, epsilon = 1e-12);
+    assert_relative_eq!(wacc(60.0, 40.0, 0.12, 0.08, 0.25), 0.096, epsilon = 1e-12);
     assert!(try_wacc(0.0, 0.0, 0.1, 0.05, 0.25).is_err());
 }

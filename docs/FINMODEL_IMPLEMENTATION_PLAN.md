@@ -2,7 +2,21 @@
 
 **Target:** `finmodel`, a stable-Rust library for integrated three-statement financial modeling, deterministic circularity resolution, debt schedules, DCF valuation, and sensitivity analysis.
 
-**Status:** Planning baseline established. No Rust engine code has been merged or validated yet.
+**Status (25 December 2026):** The initial engine implementation is on `feat/finmodel-rust-overhaul`: AST, immutable model, solver, debt schedule, DCF/WACC/sensitivity, a seven-year example, integration tests, and CI are present. The branch is not merged. Hosted validation is in progress; do not treat the crate as release-ready until every quality gate is green.
+
+## Current implementation snapshot
+
+| Area | State on branch | Remaining gate |
+|---|---|---|
+| Crate foundation / AST | Implemented | Clippy and rustdoc validation |
+| Model builder / solution / solver | Implemented | Full regression and edge-case review |
+| Debt schedule | Implemented with facility cap, revolver repayment and cash sweep | Validate limits and downside liquidity cases |
+| DCF / WACC / sensitivity | Implemented | Golden case and domain validation |
+| Seven-year example | Implemented | Execute and verify all reconciliations |
+| CI workflow | Added | All jobs must pass on the current head |
+| FinVision app integration | Deferred | Separate architecture decision |
+
+The status table describes code present on the branch, not a release claim. CI results are the source of truth for pass/fail gates.
 
 ## 1. Repository audit and transition decision
 
@@ -101,14 +115,15 @@ finmodel/
 **Work**
 - Implement term debt and revolver schedule wiring.
 - Separate opening-balance interest (the default, non-circular convention) from the ending-balance circularity test.
-- Add mandatory amortization, cash sweep caps, revolver draw logic, and explicit revolver repayment / residual cash treatment if accepted in Phase 0.
+- Add mandatory amortization caps, cash sweep caps, revolver draws, revolver repayments, optional facility limits, and residual cash treatment.
 - Build historical-through-2024 / forecast-2025–2028 example periods.
 - Link income statement, cash flow, debt, cash, and retained earnings.
 - Add explicit balance sheet and cash reconciliation checks. Do not use an unexplained cash plug to hide a broken model.
 
 **Exit gate**
 - [ ] Debt does not become negative.
-- [ ] Revolver draws only under the documented liquidity shortfall rule and never exceeds an explicit facility limit, if a limit is configured.
+- [ ] Revolver draws only under the documented liquidity shortfall rule and never exceed an explicit facility limit, if a limit is configured.
+- [ ] A facility-limit breach or unmet minimum-cash requirement is surfaced as a liquidity exception (v1 does not yet enforce a minimum-cash reserve).
 - [ ] Cash sweep cannot exceed post-amortization debt.
 - [ ] Balance sheet check is zero within tolerance in every modeled period.
 - [ ] Cash flow ending cash equals balance sheet cash in every modeled period.

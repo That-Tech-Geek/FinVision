@@ -1,38 +1,61 @@
 # finmodel
 
-A stable-Rust library for deterministic integrated three-statement modeling and DCF valuation.
+A stable-Rust library for deterministic three-statement financial modeling, debt circularity, and DCF valuation.
 
-## Quickstart
+## 20-line quickstart
 
 ~~~rust
-use finmodel::{c, ref_, ModelBuilder, Period, Statement};
+use finmodel::{c, ref_, ModelBuilder, ModelError, Period, Statement};
 
-let periods = Period::annual(2024, 2025, 2024);
-let mut builder = ModelBuilder::new(periods);
-let revenue = builder.input("revenue", Statement::Income, vec![100.0, 120.0]);
-let _ebitda = builder.formula(
-    "ebitda",
-    Statement::Income,
-    ref_(revenue).mul(c(0.25)),
-);
-let model = builder.build();
-let solution = model.solve()?;
-assert!(solution.converged);
+fn main() -> Result<(), ModelError> {
+    let periods = Period::annual(2024, 2025, 2024);
+    let mut builder = ModelBuilder::new(periods);
+    let revenue = builder.input(
+        "revenue",
+        Statement::Income,
+        vec![100.0, 120.0],
+    );
+    let margin = builder.input(
+        "ebitda_margin",
+        Statement::Assumption,
+        vec![0.25, 0.25],
+    );
+    let _ebitda = builder.formula(
+        "ebitda",
+        Statement::Income,
+        ref_(revenue).mul(ref_(margin)),
+    );
+    let model = builder.build();
+    let solution = model.solve()?;
+    assert!(solution.converged);
+    println!("{}", solution.to_table());
+    Ok(())
+}
 ~~~
 
 ## Modules
 
-- error: typed model and solver errors.
-- period: annual period definitions.
-- statement: statement classifications.
-- expr: inspectable formula expression AST.
-- item: item identity and input/formula variants.
-- model: immutable model and builder.
-- solution: solved series, lookup, CSV and reconciliation checks.
-- solve: chronological deterministic solver.
-- debt: planned debt schedule module.
-- valuation: planned DCF, WACC and sensitivity module.
+- error: typed model, validation, and convergence errors.
+- period: annual calendar periods with historical/forecast markers.
+- statement: income, balance sheet, cash flow, and assumption classifications.
+- expr: inspectable formula AST and arithmetic/conditional operators.
+- item: item identifiers, inputs, formulas, hybrids, and plugs.
+- model: immutable model structure and the builder API.
+- solution: solved values, safe lookups, CSV output, and reconciliation checks.
+- solve: chronological dependency ordering and Gauss-Seidel circularity resolution.
+- debt: term-loan and revolver schedule wiring with caps and cash waterfall.
+- valuation: DCF, WACC, and two-variable sensitivity analysis.
 
-## Build
+## Build and verify
 
-Run cargo test --all-targets from this directory. The debt and valuation modules are added in later implementation phases.
+Run the following from this directory:
+
+~~~sh
+cargo fmt --all -- --check
+cargo test --all-targets
+cargo clippy --all-targets -- -D warnings
+cargo doc --no-deps
+cargo run --example three_statement
+~~~
+
+The example builds a seven-year model with three historical periods, solves the integrated statements, checks cash and balance-sheet reconciliation, values forecast FCFF, and prints a 5×5 per-share sensitivity table.

@@ -4,7 +4,6 @@ version = "0.1.0"
 edition = "2021"
 rust-version = "1.75"
 description = "Deterministic three-statement financial modeling and DCF valuation"
-license = "MIT"
 readme = "README.md"
 
 [features]
