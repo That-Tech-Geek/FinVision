@@ -1,0 +1,50 @@
+name: FinModel Rust CI
+
+on:
+  push:
+    paths:
+      - "finmodel/**"
+      - ".github/workflows/finmodel.yml"
+  pull_request:
+    paths:
+      - "finmodel/**"
+      - ".github/workflows/finmodel.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    name: Stable Rust quality gates
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: finmodel
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install stable Rust with components
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Run tests
+        run: cargo test --all-targets
+
+      - name: Run Clippy
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: Build documentation
+        run: cargo doc --no-deps
+
+      - name: Execute three-statement example when present
+        run: |
+          if [ -f examples/three_statement.rs ]; then
+            cargo run --example three_statement
+          else
+            echo "Three-statement example is scheduled for a later implementation phase."
+          fi
