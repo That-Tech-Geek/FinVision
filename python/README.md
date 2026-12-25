@@ -1,6 +1,14 @@
-# finvision-model
+# FinVision Python library
 
 Python interface to FinVision's Rust financial-modeling engine. Rust remains the calculation authority; Python provides model construction, NumPy/pandas data access, valuation helpers and Plotly visualization.
+
+The PyPI distribution is named `finvision`. The Python import namespace remains `finvision_model`.
+
+## Install from PyPI
+
+```bash
+python -m pip install "finvision[all]"
+```
 
 ## Install from source
 
