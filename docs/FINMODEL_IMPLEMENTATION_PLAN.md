@@ -13,8 +13,8 @@
 | Debt schedule | Implemented with after-tax interest tax shield, facility cap, revolver repayment and cash sweep | Add minimum-cash and facility-exhaustion diagnostics; stress-test liquidity limits |
 | DCF / WACC / sensitivity | Implemented; golden and monotonicity tests pass | Broader valuation domain and scenario review |
 | Seven-year example | Executed successfully in CI; balance/cash checks and revenue-growth assertion pass | Review assumptions and historical-data provenance |
-| CI workflow | All gates passed on code commit `80f4c600` | Keep CI green as changes continue |
-| FinVision app integration | Deferred | Separate architecture decision |
+| CI workflow | Unified Rust, Python, backend, frontend and documentation gates | Keep CI green as changes continue |
+| Terminal integration | Deferred | The independent `finvision` Python package is published; importing model workflows into the terminal remains a separate decision |
 
 The status table describes code present on the branch, not a release claim. CI results are the source of truth for pass/fail gates.
 
@@ -22,7 +22,7 @@ The status table describes code present on the branch, not a release claim. CI r
 
 The existing `FinVision` repository is a React/Vite application with one FastAPI backend, deployed together through Vercel. Market data is accessed through a yfinance adapter. The modelling engine and Python package remain independently testable. The frontend occupies the root `src/` directory.
 
-**Decision:** add the Rust crate at `finmodel/` rather than replacing root `src/` or deleting the existing terminal. This keeps the current product runnable while the financial engine is developed as an independently testable library. No cross-language integration is part of the initial engine scope.
+**Decision:** add the Rust crate at `finmodel/` rather than replacing root `src/` or deleting the existing terminal. This keeps the current product runnable while the financial engine remains independently testable. The PyO3 bridge exposes the engine to the published Python package; the web terminal does not import or duplicate the modelling formulas.
 
 ### Target crate layout
 
@@ -161,7 +161,7 @@ finmodel/
 - [x] CI runs on pushes and pull requests.
 - [ ] No secrets, credentials, generated data, or build artifacts are committed.
 
-### Phase 6 — FinVision integration (deferred)
+### Phase 6 — FinVision integration (partially delivered)
 
 Do not couple the core crate to React, FastAPI, or market-data vendors. The PyO3 bridge and published Python package are already delivered; any future WASM module or versioned service API must be separately scoped. Every adapter must treat the Rust engine as the sole calculation authority and must not duplicate finance formulas in the UI.
 
