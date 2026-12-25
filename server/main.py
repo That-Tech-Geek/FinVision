@@ -9,9 +9,15 @@ from __future__ import annotations
 import asyncio
 import logging
 import math
+import sys
 import time
+from pathlib import Path
 from datetime import datetime, timezone
 from typing import Any
+
+_SERVER_DIR = str(Path(__file__).resolve().parent)
+if _SERVER_DIR not in sys.path:
+    sys.path.insert(0, _SERVER_DIR)
 
 import yfinance as yf
 from fastapi import BackgroundTasks, FastAPI, HTTPException
@@ -356,22 +362,25 @@ async def get_news(ticker: str) -> dict[str, Any]:
         ]
 
         price_returns: dict[str, float] = {}
-        history = await asyncio.wait_for(
-            asyncio.to_thread(
-                lambda: stock.history(
-                    period="1mo", interval="1d", auto_adjust=False
-                )
-            ),
-            timeout=15.0,
-        )
-        if history is not None and not history.empty and "Close" in history:
-            closes = history["Close"].dropna()
-            for index in range(1, len(closes)):
-                previous = float(closes.iloc[index - 1])
-                current = float(closes.iloc[index])
-                if previous:
-                    day = closes.index[index].strftime("%Y-%m-%d")
-                    price_returns[day] = (current / previous) - 1.0
+        try:
+            history = await asyncio.wait_for(
+                asyncio.to_thread(
+                    lambda: stock.history(
+                        period="1mo", interval="1d", auto_adjust=False
+                    )
+                ),
+                timeout=15.0,
+            )
+            if history is not None and not history.empty and "Close" in history:
+                closes = history["Close"].dropna()
+                for index in range(1, len(closes)):
+                    previous = float(closes.iloc[index - 1])
+                    current = float(closes.iloc[index])
+                    if previous:
+                        day = closes.index[index].strftime("%Y-%m-%d")
+                        price_returns[day] = (current / previous) - 1.0
+        except Exception as exc:
+            logger.info("Price correlation unavailable for %s: %s", symbol, exc)
 
         correlation, sample_size = _correlation(
             sentiment_by_day, price_returns
