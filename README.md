@@ -1,16 +1,24 @@
-# React + Vite
+# FinVision
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+FinVision is a financial-market research terminal with a React/Vite frontend and a Python/FastAPI data backend. The repository is being extended with **finmodel**, a standalone Rust library for deterministic three-statement modeling and DCF valuation.
 
-Currently, two official plugins are available:
+## Repository layout
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- `src/` — existing React/Vite terminal UI.
+- `server/` and `api/` — existing FastAPI and serverless API components.
+- `finmodel/` — Rust calculation engine for the model solver, debt schedule, and valuation.
+- `finmodel-python/` — PyO3 native bridge exposing the Rust engine to Python.
+- `python/` — `finvision-model` Python package with NumPy, pandas, and Plotly integrations.
+- `docs/FINMODEL_IMPLEMENTATION_PLAN.md` — phased delivery plan and acceptance gates.
+- `docs/FINMODEL_SOTA_CHECKLIST.md` — accounting, numerical, Rust, and release-readiness checklist.
+- `docs/FINMODEL_SPEC_REVIEW.md` — specification ambiguities and correctness issues to resolve before they become API behavior.
 
-## React Compiler
+## Direction
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+The existing FinVision terminal is preserved while the modeling engine is built and verified independently. The core crate will not depend on QuantLib, Polars, ndarray, or other quant/analytics libraries. Integration with the web application is a later, separate decision.
 
-## Expanding the ESLint configuration
+## Current status
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+The `feat/finmodel-rust-overhaul` branch now contains the initial Rust AST/model/solver, debt schedule, DCF/WACC/sensitivity modules, a seven-year example, regression tests, and a dedicated Rust CI workflow. The stable Rust CI gates passed on code commit `80f4c600` (format, tests, Clippy, docs, and example). The branch remains in draft review and the crate is not being represented as production-ready.
+
+Python library documentation: [python/README.md](python/README.md). Python integration plan: [docs/PYTHON_LIBRARY_PLAN.md](docs/PYTHON_LIBRARY_PLAN.md). See [the Rust implementation plan](docs/FINMODEL_IMPLEMENTATION_PLAN.md) for the underlying engine.

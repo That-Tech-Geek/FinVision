@@ -1,0 +1,15 @@
+[package]
+name = "finmodel"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.75"
+description = "Deterministic three-statement financial modeling and DCF valuation"
+readme = "README.md"
+
+[dependencies]
+chrono = { version = "0.4", default-features = false, features = ["std"] }
+thiserror = "2"
+
+[dev-dependencies]
+approx = "0.5"
+pretty_assertions = "1"
