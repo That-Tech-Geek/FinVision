@@ -18,6 +18,8 @@ Yahoo Finance data is not guaranteed to be real-time, exchange-direct, execution
 
 The batch endpoint accepts up to 20 unique symbols, caps concurrent provider requests at four and returns a per-symbol error without discarding successful quotes.
 
+Common crypto aliases `BTC`, `ETH`, `SOL` and `DOGE` are normalized to Yahoo Finance's `-USD` pairs.
+
 The response contract is documented in [API.md](API.md).
 
 ## Caching and failure behavior
