@@ -72,7 +72,7 @@ fn solve_model(spec_json: &str) -> PyResult<String> {
 fn dcf(fcffs: Vec<f64>, discount_years: Vec<f64>, wacc: f64, terminal_growth: f64, net_debt: f64, shares_outstanding: f64) -> PyResult<String> {
     let input = DcfInput { fcff:fcffs, discount_years, wacc, terminal_growth, net_debt, shares_outstanding };
     let output = input.run().map_err(|e| PyValueError::new_err(e.to_string()))?;
-    serde_json::to_string(&output).map_err(|e| PyRuntimeError::new_err(e.to_string()))
+    serde_json::to_string(&json!({"pv_explicit":output.pv_explicit,"pv_terminal":output.pv_terminal,"enterprise_value":output.enterprise_value,"equity_value":output.equity_value,"per_share":output.per_share})).map_err(|e| PyRuntimeError::new_err(e.to_string()))
 }
 
 #[pyfunction]
