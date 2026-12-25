@@ -84,17 +84,19 @@ jobs:
         with:
           python-version: "3.11"
           cache: pip
-          cache-dependency-path: server/requirements.txt
+          cache-dependency-path: requirements.txt
       - name: Install backend dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -r server/requirements.txt pytest
+          python -m pip install -r requirements.txt pytest
       - name: Compile backend modules
         run: python -m compileall -q server
       - name: Run backend tests
         env:
           PYTHONPATH: server
-        run: python -m pytest -q server/test_market_data.py server/test_ingestion.py
+        run: python -m pytest -q server/test_market_data.py server/test_sentiment.py
+      - name: Check documentation coverage and links
+        run: python scripts/docs_crawler.py --check
 
   ci-required:
     name: CI required
