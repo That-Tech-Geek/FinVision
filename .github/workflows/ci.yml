@@ -46,7 +46,7 @@ jobs:
       - name: Build Rust documentation
         run: cargo doc --manifest-path finmodel/Cargo.toml --no-deps
 
-  python-library:
+  python:
     name: Python library (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
     strategy:
@@ -99,14 +99,14 @@ jobs:
   ci-required:
     name: CI required
     if: always()
-    needs: [frontend, rust, python-library, backend]
+    needs: [frontend, rust, python, backend]
     runs-on: ubuntu-latest
     steps:
       - name: Require every quality gate to pass
         env:
           FRONTEND_RESULT: ${{ needs.frontend.result }}
           RUST_RESULT: ${{ needs.rust.result }}
-          PYTHON_RESULT: ${{ needs.python-library.result }}
+          PYTHON_RESULT: ${{ needs.python.result }}
           BACKEND_RESULT: ${{ needs.backend.result }}
         run: |
           printf 'frontend=%s rust=%s python=%s backend=%s\n' "$FRONTEND_RESULT" "$RUST_RESULT" "$PYTHON_RESULT" "$BACKEND_RESULT"
