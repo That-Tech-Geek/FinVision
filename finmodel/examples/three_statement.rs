@@ -158,7 +158,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         vec![Some(100.0), None, None, None, None, None, None],
         prev(finmodel::ItemId(44)),
     );
-    let ppe_net = builder.formula(
+    let _ppe_net = builder.formula(
         "ppe_net",
         Statement::Balance,
         ref_(ppe_begin).add(ref_(capex)).sub(ref_(da)),
@@ -169,7 +169,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         vec![Some(80.0), None, None, None, None, None, None],
         prev(finmodel::ItemId(46)),
     );
-    let retained_earnings = builder.formula(
+    let _retained_earnings = builder.formula(
         "retained_earnings",
         Statement::Balance,
         ref_(retained_begin).add(ref_(net_income)),
@@ -177,7 +177,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let debt_balance =
         builder.formula("debt_balance", Statement::Balance, ref_(debt.term_debt_end));
     let revolver = builder.formula("revolver", Statement::Balance, ref_(debt.revolver_end));
-    let share_capital = builder.input("share_capital", Statement::Balance, vec![25.0; 7]);
+    let _share_capital = builder.input("share_capital", Statement::Balance, vec![25.0; 7]);
 
     let model = builder.build();
     let solution = model.solve()?;

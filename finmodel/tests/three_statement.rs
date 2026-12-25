@@ -123,7 +123,7 @@ fn three_statement_model_reconciles_and_forecast_revenue_grows() {
         vec![Some(20.0), None, None],
         prev(finmodel::ItemId(42)),
     );
-    let cash = builder.formula(
+    let _cash = builder.formula(
         "cash",
         Statement::Balance,
         ref_(cash_begin).add(ref_(net_cash_flow)),
@@ -134,7 +134,7 @@ fn three_statement_model_reconciles_and_forecast_revenue_grows() {
         vec![Some(100.0), None, None],
         prev(finmodel::ItemId(44)),
     );
-    let ppe = builder.formula(
+    let _ppe = builder.formula(
         "ppe_net",
         Statement::Balance,
         ref_(ppe_begin).add(ref_(capex)).sub(ref_(da)),
