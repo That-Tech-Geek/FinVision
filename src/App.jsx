@@ -4,7 +4,7 @@ import { Activity, User, RefreshCw } from 'lucide-react';
 import SentimentChart from './SentimentChart';
 import PriceChart from './PriceChart';
 
-const TICKERS = ["AAPL", "MSFT", "GOOGL", "AMZN", "TSLA", "NVDA", "BTC", "ETH", "SOL", "DOGE"];
+const TICKERS = ["AAPL", "MSFT", "GOOGL", "AMZN", "TSLA", "NVDA", "BTC-USD", "ETH-USD", "SOL-USD", "DOGE-USD"];
 const INDICES = ["^GSPC", "^IXIC", "^DJI", "^VIX", "^RUT", "CL=F", "GC=F"];
 const ALL_WATCHED = [...INDICES, ...TICKERS];
 
