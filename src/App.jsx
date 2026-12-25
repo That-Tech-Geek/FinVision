@@ -28,6 +28,7 @@ function App() {
   const [error, setError] = useState(null);
   const [activeTab, setActiveTab] = useState('market');
   const [livePrice, setLivePrice] = useState(null);
+  const [watchlistQuotes, setWatchlistQuotes] = useState({});
   const [orderBook, setOrderBook] = useState({ bids: [], asks: [] });
   const [correlation, setCorrelation] = useState(0.0);
   const [sampleSize, setSampleSize] = useState(0);
@@ -42,6 +43,40 @@ function App() {
     };
     return symbols[code] || code || '$';
   };
+
+  useEffect(() => {
+    let active = true;
+
+    const fetchWatchlistQuotes = async () => {
+      try {
+        const API_URL = import.meta.env.VITE_API_URL || '';
+        const symbols = encodeURIComponent(ALL_WATCHED.join(','));
+        const res = await fetch(`${API_URL}/api/v1/market/quotes?tickers=${symbols}`);
+        if (!res.ok) return;
+
+        const data = await res.json();
+        if (!active) return;
+
+        const nextQuotes = {};
+        (data.quotes || []).forEach((quote) => {
+          if (quote && quote.ticker && Number.isFinite(quote.price)) {
+            nextQuotes[quote.ticker] = quote;
+          }
+        });
+        setWatchlistQuotes((current) => ({ ...current, ...nextQuotes }));
+      } catch (err) {
+        console.error("Watchlist quote fetch failed:", err);
+      }
+    };
+
+    fetchWatchlistQuotes();
+    const interval = setInterval(fetchWatchlistQuotes, 60000);
+
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
+  }, []);
 
   useEffect(() => {
     const fetchMarketData = async () => {
@@ -192,21 +227,27 @@ function App() {
   };
 
   const WatchlistItem = ({ ticker, selected, onClick }) => {
-    const change = (Math.sin(ticker.charCodeAt(0)) * 1.5).toFixed(2);
-    const isUp = parseFloat(change) > 0;
-    const currency = ticker.endsWith('.NS') || ticker.endsWith('.BO') ? 'INR' : 'USD';
-    const dummyPrice = (100 + Math.random() * 900).toLocaleString(undefined, { minimumFractionDigits: 2 });
+    const quote = watchlistQuotes[ticker];
+    const change = Number.isFinite(quote?.change) ? quote.change : null;
+    const isUp = change !== null && change >= 0;
+    const currency = quote?.currency || (ticker.endsWith('.NS') || ticker.endsWith('.BO') ? 'INR' : 'USD');
+    const price = Number.isFinite(quote?.price)
+      ? quote.price.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+      : '—';
     
     return (
       <div className={`bb-list-item ${selected ? 'active' : ''}`} onClick={onClick}>
         <div style={{ display: 'flex', flexDirection: 'column' }}>
           <span style={{ fontWeight: 600, color: selected ? 'var(--accent-amber)' : 'white' }}>{ticker.replace('^', '')}</span>
           <span style={{ fontSize: '10px', color: 'var(--text-dim)' }}>
-            {getCurrencySymbol(currency)}{dummyPrice}
+            {quote ? getCurrencySymbol(currency) : ''}{price}
           </span>
         </div>
-        <span className={isUp ? 'value-up' : 'value-down'} style={{ fontSize: '10px' }}>
-          {isUp ? '▲' : '▼'} {Math.abs(change)}%
+        <span
+          className={change === null ? '' : (isUp ? 'value-up' : 'value-down')}
+          style={{ fontSize: '10px', color: change === null ? 'var(--text-dim)' : undefined }}
+        >
+          {change === null ? '—' : `${isUp ? '▲' : '▼'} ${Math.abs(change).toFixed(2)}%`}
         </span>
       </div>
     );
