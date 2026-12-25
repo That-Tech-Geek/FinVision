@@ -2,13 +2,7 @@
 
 use std::collections::{HashSet, VecDeque};
 
-use crate::{
-    error::ModelError,
-    expr::Expr,
-    item::ItemKind,
-    model::Model,
-    solution::Solution,
-};
+use crate::{error::ModelError, expr::Expr, item::ItemKind, model::Model, solution::Solution};
 
 const MAX_ITERATIONS: usize = 100;
 const CONVERGENCE_TOLERANCE: f64 = 1e-8;
@@ -243,20 +237,17 @@ impl Model {
             let expression = match &item.kind {
                 ItemKind::Input(_) => continue,
                 ItemKind::Formula(expression) | ItemKind::Plug(expression) => expression,
-                ItemKind::Hybrid { historical, formula } => {
+                ItemKind::Hybrid {
+                    historical,
+                    formula,
+                } => {
                     if historical[t].is_some() {
                         continue;
                     }
                     formula
                 }
             };
-            let value = expression.eval(
-                t,
-                values,
-                names,
-                self.periods.len(),
-                &item.name,
-            )?;
+            let value = expression.eval(t, values, names, self.periods.len(), &item.name)?;
             values[*index][t] = value;
         }
         Ok(())
