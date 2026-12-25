@@ -29,7 +29,6 @@ function App() {
   const [activeTab, setActiveTab] = useState('market');
   const [livePrice, setLivePrice] = useState(null);
   const [watchlistQuotes, setWatchlistQuotes] = useState({});
-  const [orderBook, setOrderBook] = useState({ bids: [], asks: [] });
   const [correlation, setCorrelation] = useState(0.0);
   const [sampleSize, setSampleSize] = useState(0);
   const [dateRange, setDateRange] = useState({ start: null, end: null });
@@ -135,16 +134,6 @@ function App() {
           const data = await res.json();
           setLivePrice(data);
           
-          const price = data.price;
-          const newBids = Array.from({length: 8}, (_, i) => ({
-            price: price - (i * 0.05 + Math.random() * 0.01),
-            size: (Math.random() * 500).toFixed(0)
-          }));
-          const newAsks = Array.from({length: 8}, (_, i) => ({
-            price: price + (i * 0.05 + Math.random() * 0.01),
-            size: (Math.random() * 500).toFixed(0)
-          })).reverse();
-          setOrderBook({ bids: newBids, asks: newAsks });
         }
       } catch (err) {
         console.error("Quote poll failed:", err);
@@ -420,19 +409,16 @@ function App() {
         </main>
 
         <aside className="panel bb-details">
-          <div className="section-header">MARKET DEPTH</div>
+          <div className="section-header">QUOTE DETAILS</div>
           <div className="depth-container">
-            <div className="depth-header"><span>PRICE</span><span>SIZE</span></div>
-            <div className="order-book">
-              {orderBook.asks.map((ask, i) => (
-                <div key={i} className="ask-row"><span>{ask.price.toFixed(2)}</span><span>{ask.size}</span></div>
-              ))}
-              <div className="mid-price">
-                {getCurrencySymbol(livePrice?.currency)}{livePrice?.price?.toFixed(2) || '0.00'}
-              </div>
-              {orderBook.bids.map((bid, i) => (
-                <div key={i} className="bid-row"><span>{bid.price.toFixed(2)}</span><span>{bid.size}</span></div>
-              ))}
+            <div className="depth-header"><span>FIELD</span><span>VALUE</span></div>
+            <div className="order-book" style={{ padding: '8px 0', fontSize: '11px' }}>
+              <div className="ask-row"><span>PREVIOUS CLOSE</span><span>{livePrice?.previous_close?.toFixed(2) ?? '—'}</span></div>
+              <div className="bid-row"><span>CHANGE</span><span>{livePrice?.change_percent == null ? '—' : `${livePrice.change_percent >= 0 ? '+' : ''}${livePrice.change_percent.toFixed(2)}%`}</span></div>
+              <div className="ask-row"><span>MARKET STATE</span><span>{livePrice?.market_state || 'Unavailable'}</span></div>
+              <div className="bid-row"><span>DATA SOURCE</span><span>{livePrice?.source || 'Unavailable'}</span></div>
+              <div className="ask-row"><span>QUOTE TIME</span><span>{livePrice?.market_timestamp ? new Date(livePrice.market_timestamp).toLocaleString() : 'Unavailable'}</span></div>
+              <div className="bid-row"><span>RETRIEVED</span><span>{livePrice?.retrieved_at ? new Date(livePrice.retrieved_at).toLocaleTimeString() : 'Unavailable'}</span></div>
             </div>
           </div>
 
