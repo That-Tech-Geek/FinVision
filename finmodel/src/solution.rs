@@ -106,7 +106,10 @@ impl Solution {
             return Err("tolerance must be finite and non-negative".to_owned());
         }
         if assets.is_empty() || liab_equity.is_empty() {
-            return Err("balance checks require at least one asset and one liability/equity line".to_owned());
+            return Err(
+                "balance checks require at least one asset and one liability/equity line"
+                    .to_owned(),
+            );
         }
         let asset_rows = self.named_rows(assets)?;
         let liability_rows = self.named_rows(liab_equity)?;
