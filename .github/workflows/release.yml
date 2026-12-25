@@ -192,9 +192,24 @@ jobs:
           files = list(Path("dist").iterdir())
           wheels = [p for p in files if p.suffix == ".whl"]
           sdists = [p for p in files if p.name.endswith(".tar.gz")]
-          if len(wheels) != 5 or len(sdists) != 1:
+
+          # Require the five CPython stable-ABI wheels. Maturin may also emit
+          # PyPy-compatible wheels for a cross target; those are valid extras.
+          required_platforms = [
+              "manylinux_2_28_x86_64",
+              "manylinux_2_28_aarch64",
+              "win_amd64",
+              "macosx_10_12_x86_64",
+              "macosx_11_0_arm64",
+          ]
+          cpython_wheels = [p for p in wheels if "-cp310-abi3-" in p.name]
+          missing = [
+              platform for platform in required_platforms
+              if not any(platform in p.name for p in cpython_wheels)
+          ]
+          if missing or len(sdists) != 1:
               raise SystemExit(
-                  f"Expected 5 platform wheels and 1 sdist; found {len(wheels)} wheels, {len(sdists)} sdists"
+                  f"Missing CPython ABI3 platforms: {missing}; found {len(cpython_wheels)} CPython ABI3 wheels, {len(wheels)} total wheels, {len(sdists)} sdists"
               )
           print("Validated artifacts:")
           for path in sorted(files):
@@ -211,7 +226,7 @@ jobs:
   publish:
     name: Publish to PyPI
     needs: validate-distributions
-    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main') || (github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'release: finvision-model v'))
+    if: "startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main') || (github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'release: finvision-model v'))"
     runs-on: ubuntu-latest
     environment:
       name: pypi
