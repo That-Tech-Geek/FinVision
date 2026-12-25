@@ -1,14 +1,5 @@
+# Single dependency manifest for local FastAPI and Vercel's Python function.
 fastapi
 uvicorn
-google-cloud-firestore
-yfinance>=1.9,<2.0
-textblob
-pydantic
-requests
-python-dateutil
-firebase-admin
+yfinance>=1.9,<2
 vaderSentiment
-websockets
-httpx
-praw
-python-dotenv
