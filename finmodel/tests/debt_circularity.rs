@@ -40,8 +40,8 @@ fn beginning_balance_interest_uses_opening_debt() {
 #[test]
 fn cash_available_after_interest_reflects_the_tax_shield() {
     let (mut builder, fcf) = one_period_builder(100.0);
-    let items = wire_debt(&mut builder, &schedule(fcf, 100.0, 0.0, 0.0))
-        .expect("schedule should be valid");
+    let items =
+        wire_debt(&mut builder, &schedule(fcf, 100.0, 0.0, 0.0)).expect("schedule should be valid");
     let solution = builder.build().solve().expect("model should solve");
     assert_abs_diff_eq!(solution.at(items.int_term, 0), 5.0, epsilon = 1e-12);
     assert_abs_diff_eq!(solution.at(items.cash_for_sweep, 0), 96.25, epsilon = 1e-12);
