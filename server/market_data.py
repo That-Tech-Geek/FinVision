@@ -13,6 +13,13 @@ from typing import Any, Callable
 
 _SYMBOL_RE = re.compile(r"^[A-Z0-9^=.-]{1,32}$")
 
+_CRYPTO_ALIASES = {
+    "BTC": "BTC-USD",
+    "ETH": "ETH-USD",
+    "SOL": "SOL-USD",
+    "DOGE": "DOGE-USD",
+}
+
 
 class InvalidTicker(ValueError):
     """Raised when a symbol is not a supported Yahoo Finance ticker."""
@@ -24,6 +31,7 @@ class QuoteUnavailable(RuntimeError):
 
 def normalize_ticker(symbol: str) -> str:
     normalized = symbol.strip().upper()
+    normalized = _CRYPTO_ALIASES.get(normalized, normalized)
     if not normalized or not _SYMBOL_RE.fullmatch(normalized):
         raise InvalidTicker(
             "Ticker must contain only letters, digits, '.', '^', '=' or '-'."
