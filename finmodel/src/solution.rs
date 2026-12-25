@@ -46,12 +46,9 @@ impl Solution {
 
     /// Return one item value or a typed error for an invalid item/period index.
     pub fn try_at(&self, id: ItemId, period_index: usize) -> Result<f64, ModelError> {
-        self.try_get(id)?
-            .get(period_index)
-            .copied()
-            .ok_or_else(|| ModelError::InvalidAssumption(format!(
-                "period index {period_index} is out of range"
-            )))
+        self.try_get(id)?.get(period_index).copied().ok_or_else(|| {
+            ModelError::InvalidAssumption(format!("period index {period_index} is out of range"))
+        })
     }
 
     /// Return a named item series, or an empty slice when the name is unknown.
@@ -112,10 +109,7 @@ impl Solution {
             let liability_total = sum_at(&liability_rows, period_index);
             let delta = asset_total - liability_total;
             if !delta.is_finite() || delta.abs() > tol {
-                return Err(format!(
-                    "{}: balance delta {:.12}",
-                    period.label, delta
-                ));
+                return Err(format!("{}: balance delta {:.12}", period.label, delta));
             }
         }
         Ok(())
