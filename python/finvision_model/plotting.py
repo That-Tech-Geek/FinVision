@@ -12,6 +12,8 @@ def plot_statements(solution, items=None, title="FinVision model outputs"):
 def plot_sensitivity(x_values, y_values, z_values, x_title="WACC", y_title="Terminal growth", title="DCF sensitivity"):
     try: import plotly.graph_objects as go
     except ImportError as exc: raise ImportError("Install finvision-model[plot] for Plotly support") from exc
+    if len(z_values) != len(y_values) or any(len(row) != len(x_values) for row in z_values):
+        raise ValueError("z_values must have shape (len(y_values), len(x_values))")
     fig=go.Figure(data=go.Heatmap(x=list(x_values),y=list(y_values),z=z_values,colorbar={"title":"Value"}))
     fig.update_layout(title=title,xaxis_title=x_title,yaxis_title=y_title)
     return fig
